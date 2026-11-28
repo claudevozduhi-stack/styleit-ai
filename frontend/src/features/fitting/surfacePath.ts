@@ -176,17 +176,20 @@ export function columnLength(mesh: MeshData, layout: GridLayout, column: number)
 }
 
 /**
- * Координаты на детали «от верхнего края»: столбец (дробный, между соседними столбцами
- * точка смешивается) и расстояние вниз от верхнего края по поверхности.
+ * Координаты на детали «от края»: столбец (дробный, между соседними столбцами точка
+ * смешивается) и расстояние по поверхности от верхнего (side 'top') или нижнего края.
  */
-export function pointBelowTop(
+export function pointNearEdge(
   mesh: MeshData,
   layout: GridLayout,
+  side: 'bottom' | 'top',
   column: number,
   distanceCm: number,
 ): SurfacePoint {
+  const edgeRow = side === 'top' ? layout.lastRow : layout.firstRow
+  const direction = side === 'top' ? -1 : 1
   const base = Math.floor(column)
-  const left = pointFromEdge(mesh, layout, layout.lastRow, -1, base, distanceCm)
-  const right = pointFromEdge(mesh, layout, layout.lastRow, -1, base + 1, distanceCm)
+  const left = pointFromEdge(mesh, layout, edgeRow, direction, base, distanceCm)
+  const right = pointFromEdge(mesh, layout, edgeRow, direction, base + 1, distanceCm)
   return mixPoints(left, right, column - base)
 }

@@ -7,8 +7,8 @@ import { fabricFor } from './fabric'
 import type { GarmentPart } from './garment'
 import { clearBody, wearOnSurface } from './bodyClearance'
 import { bodyOccluders, shadeGarmentMesh } from './occlusion'
-import { addJeansDetails } from './jeansDetails'
 import { garmentTrims } from './seams'
+import { garmentExtrasFor } from './topDetails'
 
 /** Сетки манекена: голова, туловище, ноги и руки с закрытыми и скруглёнными концами. */
 export function bodyMeshes(body: BodyModel): MeshData[] {
@@ -73,7 +73,7 @@ export function garmentSceneData(
     return shadeGarmentMesh(cleared, occluders)
   })
   const fabric = fabricFor(category, title)
-  const extras = category === 'jeans' ? addJeansDetails : undefined
+  const extras = garmentExtrasFor(category, title)
   return {
     meshes,
     trims: garmentTrims(parts, meshes, fabric, BOTTOM_WEAR.has(category), extras),
