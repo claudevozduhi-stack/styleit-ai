@@ -83,9 +83,9 @@ def test_parses_json_and_usage() -> None:
     assert "temperature" not in kwargs
 
 
-def test_model_role_becomes_assistant() -> None:
+def test_dialog_roles_are_passed_to_api() -> None:
     client, messages = client_with(response('{"value": 1}'))
-    history = [Message("user", "вопрос"), Message("model", "{}"), Message("user", "исправь")]
+    history = [Message("user", "вопрос"), Message("assistant", "{}"), Message("user", "исправь")]
     run(client, history)
     roles = [item["role"] for item in messages.kwargs["messages"]]
     assert roles == ["user", "assistant", "user"]

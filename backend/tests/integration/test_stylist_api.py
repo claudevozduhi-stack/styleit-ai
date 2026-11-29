@@ -98,7 +98,7 @@ def test_invalid_answer_is_retried_with_feedback(client: TestClient, fake_llm: F
     assert response.status_code == 200
     assert len(fake_llm.calls) == 2
     _, messages = fake_llm.calls[1]
-    assert [m.role for m in messages] == ["user", "model", "user"]
+    assert [m.role for m in messages] == ["user", "assistant", "user"]
     assert "один верх и один низ" in messages[2].text
     assert client.get("/stylist/stats").json()["retries"] == 1
 

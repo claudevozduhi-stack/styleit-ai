@@ -87,7 +87,7 @@ async def ask_model(
             + "\n- ".join(errors)
             + "\nИсправь и пришли JSON заново."
         )
-        messages += [Message(role="model", text=raw), Message(role="user", text=feedback)]
+        messages += [Message(role="assistant", text=raw), Message(role="user", text=feedback)]
     raise AIInvalidResponseError("ИИ не смог собрать корректную капсулу. Попробуйте ещё раз.")
 
 

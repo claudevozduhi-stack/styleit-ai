@@ -2,7 +2,7 @@
 
 Используется официальный SDK `anthropic` и structured outputs: схема ответа передаётся
 в `output_config.format`, и API гарантирует, что текст ответа — JSON этой формы.
-Код всё равно проверяет ответ через Pydantic, как и для Gemini.
+Код всё равно проверяет ответ через Pydantic.
 """
 
 import logging
@@ -76,10 +76,8 @@ class ClaudeClient:
         self, system: str, messages: list[Message], schema: type[BaseModel]
     ) -> ApiMessage:
         """Отправляет запрос с JSON-схемой ответа и переводит ошибки SDK в ошибки приложения."""
-        # В нашем протоколе реплики модели помечены "model", у Claude это "assistant".
         api_messages: list[MessageParam] = [
-            {"role": "assistant" if item.role == "model" else "user", "content": item.text}
-            for item in messages
+            {"role": item.role, "content": item.text} for item in messages
         ]
         try:
             return await self._get_client().messages.create(
