@@ -9,10 +9,12 @@ import {
   lowerArms,
   type HumanModel,
 } from './humanModel'
+import { fitInseam, fitShoulders } from './humanProportions'
 import { girthAt, slicePoints, trianglesOf, type TriangleSet } from './meshSlice'
 
-/** Насколько опустить руки из A-позы MakeHuman, рад (~14°): кисти не задевают юбку. */
-const ARM_LOWER_RAD = (14 * Math.PI) / 180
+/** Насколько опустить руки из A-позы MakeHuman, рад (~19°): руки ближе к телу, как у
+ * витринного манекена, но кисти ещё не задевают юбку и платье даже на широкой фигуре. */
+const ARM_LOWER_RAD = (19 * Math.PI) / 180
 /** Насколько свести ноги из широкой стойки MakeHuman, рад (~4°). */
 const LEG_CLOSE_RAD = (4 * Math.PI) / 180
 /** Индекс массы, при котором тело MakeHuman «среднее», и разброс до крайних морфов веса. */
@@ -154,12 +156,16 @@ function measureWeights(values: Record<Zone, number>): Record<string, number> {
   return weights
 }
 
-/** Строит тело с заданными весами обхватов: морфы, поза, рост. */
+/** Строит тело с заданными весами обхватов: морфы, поза, рост, длина ноги и ширина плеч. */
 function shape(model: HumanModel, m: Measurements, measures: Record<Zone, number>): Float32Array {
   const positions = applyMorphs(model, { ...baseWeights(m), ...measureWeights(measures) })
   lowerArms(model, positions, ARM_LOWER_RAD)
   closeLegs(model, positions, LEG_CLOSE_RAD)
   placeAndScale(model, positions, m.heightCm)
+  // Необязательные мерки меняют пропорции до подгонки обхватов: уровни зон ищутся уже
+  // на теле с нужной длиной ноги.
+  if (m.inseamCm !== undefined) fitInseam(model, positions, m.inseamCm, m.heightCm)
+  if (m.shouldersCm !== undefined) fitShoulders(model, positions, m.shouldersCm)
   return positions
 }
 

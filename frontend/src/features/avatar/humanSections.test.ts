@@ -67,7 +67,7 @@ describe('модель тела по скану', () => {
 })
 
 describe('сетка тела для сцены', () => {
-  it('только вершины тела, нормали единичной длины, один цвет', () => {
+  it('только вершины тела, нормали единичной длины, цвет манекена с затенением', () => {
     const mesh = humanMeshData(model, fitted.positions, [0.9, 0.88, 0.86])
     expect(mesh.positions.length).toBe(model.vertexCount * 3)
     expect(mesh.indices.length).toBe(model.indices.length)
@@ -78,8 +78,26 @@ describe('сетка тела для сцены', () => {
         mesh.normals[vertex * 3 + 2] as number,
       )
       expect(length).toBeCloseTo(1, 5)
-      expect(mesh.colors[vertex * 3]).toBeCloseTo(0.9)
+      // Впадины темнее, но не больше чем на четверть, и оттенок не меняется.
+      const red = mesh.colors[vertex * 3] as number
+      expect(red).toBeLessThanOrEqual(0.9 + 1e-6)
+      expect(red).toBeGreaterThan(0.9 * 0.75)
+      expect((mesh.colors[vertex * 3 + 1] as number) / red).toBeCloseTo(0.88 / 0.9, 5)
     }
+  })
+
+  it('впадины темнее выпуклостей: макушка светлая, подмышка затенена', () => {
+    const mesh = humanMeshData(model, fitted.positions, [1, 1, 1])
+    let top = 0
+    let darkest = 1
+    for (let vertex = 0; vertex < model.vertexCount; vertex += 1) {
+      if ((mesh.positions[vertex * 3 + 1] as number) > (mesh.positions[top * 3 + 1] as number)) {
+        top = vertex
+      }
+      darkest = Math.min(darkest, mesh.colors[vertex * 3] as number)
+    }
+    expect(mesh.colors[top * 3]).toBeCloseTo(1, 5)
+    expect(darkest).toBeLessThan(0.85)
   })
 
   it('нормаль на макушке смотрит вверх', () => {

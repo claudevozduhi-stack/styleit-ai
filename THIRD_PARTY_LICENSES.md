@@ -34,6 +34,10 @@
 Pillow (MIT-CMU, https://github.com/python-pillow/Pillow) — только инструмент разработчика,
 в приложение не входит.
 
+Скрипт `tools/build_body_model.py` (с модулями `tools/mannequin_*.py`) считает морф
+«витринный манекен» с помощью numpy (BSD-3-Clause, https://github.com/numpy/numpy) —
+тоже только инструмент разработчика, в приложение не входит.
+
 ## Бэкенд (Python)
 
 | Компонент | Лицензия | Ссылка |
