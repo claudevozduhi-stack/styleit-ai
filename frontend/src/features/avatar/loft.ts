@@ -23,6 +23,11 @@ export interface LoftRing {
   radii?: number[]
   /** Натяжение ткани 0..1 (тесный размер): ткань светлее и с поперечными складками натяжения. */
   strain?: number
+  /**
+   * Глубина поперечных заломов, см, по равным углам (с +X к +Z): где ткань собирается
+   * у щиколотки, на сгибе локтя или под коленом. Нет — заломов нет (см. creaseWave.ts).
+   */
+  creases?: number[]
 }
 
 /** Данные сетки для BufferGeometry. Координаты в сантиметрах. */
@@ -147,6 +152,28 @@ function splineRadii(
   )
 }
 
+/** Наибольшая глубина заломов кольца, см: на столько ткань может выйти за свой контур. */
+export function creaseReach(ring: Pick<LoftRing, 'creases'>): number {
+  return ring.creases ? Math.max(0, ...ring.creases) : 0
+}
+
+/**
+ * Смешивает заломы двух колец; у кольца без заломов они считаются нулевыми.
+ * Длина берётся у кольца, где заломы есть (у деталей одной вещи она одинакова).
+ */
+export function mixCreases(
+  from: readonly number[] | undefined,
+  to: readonly number[] | undefined,
+  t: number,
+): number[] | undefined {
+  const length = from?.length ?? to?.length
+  if (!length) return undefined
+  return Array.from({ length }, (_, k) => {
+    const start = from?.[k] ?? 0
+    return start + ((to?.[k] ?? 0) - start) * t
+  })
+}
+
 /** Линейно смешивает выпуклости двух колец. */
 function mixFeatures(from: Features, to: Features, t: number): Features {
   const mix = (key: keyof Features) => from[key] + (to[key] - from[key]) * t
@@ -181,6 +208,7 @@ export function interpolateRings(rings: LoftRing[], stepsPerSpan: number): LoftR
         features: mixFeatures(r1.features, r2.features, t),
         foldDepth: r1.foldDepth + (r2.foldDepth - r1.foldDepth) * t,
         strain: (r1.strain ?? 0) + ((r2.strain ?? 0) - (r1.strain ?? 0)) * t,
+        creases: mixCreases(r1.creases, r2.creases, t),
       })
     }
   }
@@ -221,6 +249,7 @@ export function domeRings(edge: LoftRing, dome: number, direction: 1 | -1): Loft
       a: edge.a * scale,
       b: edge.b * scale,
       foldDepth: edge.foldDepth * scale,
+      creases: edge.creases?.map((depth) => depth * scale),
       radii: edge.radii?.map((radius) => radius * scale),
     }
   })

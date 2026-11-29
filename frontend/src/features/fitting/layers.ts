@@ -2,7 +2,7 @@
 // Верхний слой расширяется там, где нижний слой иначе проступил бы сквозь ткань.
 import type { SizeOption } from '../../types/analysis'
 import type { Category } from '../../types/catalog'
-import type { LoftRing } from '../avatar/loft'
+import { mixCreases, type LoftRing } from '../avatar/loft'
 import { outlineRadii } from '../avatar/profile'
 import { mixRadii } from '../avatar/sections'
 import type { BodyModel } from '../avatar/sections'
@@ -42,6 +42,7 @@ function innerRingAt(rings: LoftRing[], y: number): LoftRing | null {
     centerZ: mix(lower.centerZ, upper.centerZ),
     foldDepth: Math.max(lower.foldDepth, upper.foldDepth),
     radii: mixRadii(lower.radii, upper.radii, t),
+    creases: mixCreases(lower.creases, upper.creases, t),
   }
 }
 

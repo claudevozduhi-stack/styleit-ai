@@ -1,7 +1,14 @@
 // Тесты формы сечения: выпуклости и складки не меняют обхват тела и не уходят внутрь.
 import { describe, expect, it } from 'vitest'
 import { ramanujanPerimeter } from './ellipse'
-import { NO_FEATURES, featureScale, outlineLength, ringOutline, type OutlineInput } from './profile'
+import {
+  NO_FEATURES,
+  featureScale,
+  foldWave,
+  outlineLength,
+  ringOutline,
+  type OutlineInput,
+} from './profile'
 
 const base: OutlineInput = {
   a: 16,
@@ -53,5 +60,20 @@ describe('featureScale', () => {
     const features = { ...NO_FEATURES, buttocks: 0.2 }
     expect(featureScale(features, -Math.PI / 2 - 0.45)).toBeGreaterThan(1.15)
     expect(featureScale(features, Math.PI / 2)).toBeCloseTo(1, 3)
+  })
+})
+
+describe('foldWave', () => {
+  it('складки в пределах 0..1 и разной глубины, а не ровная гофра', () => {
+    const peaks: number[] = []
+    const values = Array.from({ length: 240 }, (_, k) => foldWave(10, (2 * Math.PI * k) / 240, 0.4))
+    values.forEach((value, k) => {
+      expect(value).toBeGreaterThanOrEqual(0)
+      expect(value).toBeLessThanOrEqual(1)
+      const before = values[(k + 239) % 240] as number
+      const after = values[(k + 1) % 240] as number
+      if (value > before && value >= after) peaks.push(value)
+    })
+    expect(Math.max(...peaks) - Math.min(...peaks)).toBeGreaterThan(0.1)
   })
 })
