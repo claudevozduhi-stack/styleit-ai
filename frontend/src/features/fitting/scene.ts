@@ -27,11 +27,18 @@ export function bodyMeshes(body: BodyModel): MeshData[] {
   )
 }
 
+/**
+ * Промежуточных колец на пролёт у штанин и рукавов: их сечения реже, чем у туловища, а
+ * поперечные заломы (шаг около 3 см) на редкой сетке превращаются в ступеньки.
+ */
+const LIMB_STEPS_PER_SPAN = 8
+
 /** Сетки вещи: каждая деталь — открытая «труба» из колец. */
 export function garmentMeshes(parts: GarmentPart[]): MeshData[] {
   return parts.map((part) =>
     loftMesh(part.rings, {
       ...DEFAULT_LOFT,
+      stepsPerSpan: part.kind === 'torso' ? DEFAULT_LOFT.stepsPerSpan : LIMB_STEPS_PER_SPAN,
       capBottom: part.capBottom,
       capTop: part.capTop,
       foldCount: part.foldCount,

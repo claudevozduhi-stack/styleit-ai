@@ -108,16 +108,29 @@ export function ringOutline(input: OutlineInput, segments: number): Array<[numbe
   const scale = ramanujanPerimeter(input.a, input.b) / outlineLength(shaped)
   return shaped.map(([x, z], k) => {
     const angle = (2 * Math.PI * k) / segments
-    const fold = input.foldDepth * 0.5 * (1 + Math.cos(input.foldCount * angle + input.foldPhase))
+    const fold = foldAt(input, angle)
     const radius = Math.hypot(x, z) * scale || 1
     const grow = (radius + fold) / radius
     return [input.centerX + x * scale * grow, input.centerZ + z * scale * grow]
   })
 }
 
+/**
+ * Форма вертикальных складок по окружности, 0..1. Основная волна с foldCount складками
+ * смешана со второй, у которой на три складки больше и фаза идёт в другую сторону:
+ * складки получаются разной глубины и ширины и сходятся друг с другом, как у настоящей
+ * ткани, а не ровной «гофрой». Сумма весов равна 1, поэтому значение не выходит за 0..1.
+ */
+export function foldWave(foldCount: number, angle: number, phase: number): number {
+  const main = Math.cos(foldCount * angle + phase)
+  const extra = Math.cos((foldCount + 3) * angle - 1.6 * phase + 0.8)
+  return 0.5 * (1 + 0.65 * main + 0.35 * extra)
+}
+
 /** Складка ткани в направлении angle: откладывается только наружу. */
 function foldAt(input: OutlineInput, angle: number): number {
-  return input.foldDepth * 0.5 * (1 + Math.cos(input.foldCount * angle + input.foldPhase))
+  if (input.foldDepth === 0) return 0
+  return input.foldDepth * foldWave(input.foldCount, angle, input.foldPhase)
 }
 
 /** Контур по готовым радиусам со складками поверх. */

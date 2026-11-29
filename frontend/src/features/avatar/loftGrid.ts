@@ -1,5 +1,6 @@
 // Сетка-«решётка» лофта: вершины колец, нормали, развёртка, треугольники и крышки.
 import type { LoftRing } from './loft'
+import { applyCreases, creaseAmplitude, type CreasedOutline } from './creaseWave'
 import { ringOutline } from './profile'
 
 /** Изменяемые массивы сетки, которые потом упаковываются в типизированные массивы. */
@@ -155,21 +156,92 @@ export function smoothNormalsVertically(
   return current
 }
 
+/** Насколько темнеет впадина рядом с глубоким заломом: складка читается и на тёмной ткани. */
+const CREASE_SHADE = 0.3
+/** Глубина залома, см, при которой затенение впадины и резкость нормали полные. */
+const CREASE_FULL_CM = 0.5
+
+/**
+ * Цвет точки с заломом: впадина между гребнями чуть темнее (свет туда попадает хуже).
+ * amplitude — глубина заломов в этом месте, depth — высота именно этой точки над впадиной.
+ */
+export function creasedColor(color: number[], amplitude: number, depth: number): number[] {
+  if (amplitude <= 0) return color
+  const strength = Math.min(amplitude / CREASE_FULL_CM, 1)
+  const valley = 1 - depth / amplitude
+  const shade = 1 - CREASE_SHADE * strength * valley
+  return color.map((channel) => channel * shade)
+}
+
+/**
+ * Seed узора заломов детали: по центру первого кольца, чтобы левая и правая штанина
+ * (или рукава) мялись по-разному, а одна и та же деталь — одинаково при каждой перерисовке.
+ */
+function creaseSeed(rings: LoftRing[]): number {
+  return 0.13 * (rings[0]?.centerX ?? 0)
+}
+
+/** Контуры колец со складками и заломами. */
+function creasedOutlines(rings: LoftRing[], segments: number, foldCount: number): CreasedOutline[] {
+  const seed = creaseSeed(rings)
+  return rings.map((ring) =>
+    applyCreases(
+      ringOutline({ ...ring, foldCount, foldPhase: foldPhase(ring.y) }, segments),
+      [ring.centerX, ring.centerZ],
+      ring.y,
+      ring.creases,
+      seed,
+    ),
+  )
+}
+
+/**
+ * Нормали сетки: сглаженные по высоте, а там, где есть заломы, — исходные. Сглаживание
+ * убирает полосы бликов между кольцами, но стёрло бы и сами поперечные заломы.
+ */
+function blendCreaseNormals(
+  raw: number[],
+  smooth: number[],
+  rings: LoftRing[],
+  segments: number,
+): number[] {
+  const result = smooth.slice()
+  rings.forEach((ring, i) => {
+    if (!ring.creases) return
+    for (let k = 0; k <= segments; k += 1) {
+      const amplitude = creaseAmplitude(ring.creases, k % segments, segments)
+      const weight = Math.min(amplitude / CREASE_FULL_CM, 1)
+      if (weight <= 0) continue
+      const offset = (i * (segments + 1) + k) * 3
+      const mixed = [0, 1, 2].map(
+        (axis) =>
+          (smooth[offset + axis] as number) * (1 - weight) +
+          (raw[offset + axis] as number) * weight,
+      )
+      const length = Math.hypot(mixed[0] as number, mixed[1] as number, mixed[2] as number) || 1
+      for (let axis = 0; axis < 3; axis += 1)
+        result[offset + axis] = (mixed[axis] as number) / length
+    }
+  })
+  return result
+}
+
 /** Строит вершины всех колец (с дублем шва для развёртки) и треугольники между ними. */
 export function buildGrid(rings: LoftRing[], segments: number, foldCount: number): Grid {
   const grid: Grid = { positions: [], normals: [], colors: [], uvs: [], indices: [] }
   const columns = segments + 1
-  const outlines = rings.map((ring) =>
-    ringOutline({ ...ring, foldCount, foldPhase: foldPhase(ring.y) }, segments),
-  )
-  const tilesAround = tilesAroundFor(outlines)
+  const creased = creasedOutlines(rings, segments, foldCount)
+  const tilesAround = tilesAroundFor(creased.map((each) => each.outline))
   rings.forEach((ring, index) => {
-    const outline = outlines[index] as Array<[number, number]>
+    const { outline, depths } = creased[index] as CreasedOutline
     const around = arcLengthU(outline, tilesAround)
+    const strained = strainedColor(ring.color, ring.strain ?? 0, ring.y)
     for (let k = 0; k <= segments; k += 1) {
-      const [x, z] = outline[k % segments] as [number, number]
+      const column = k % segments
+      const [x, z] = outline[column] as [number, number]
+      const amplitude = creaseAmplitude(ring.creases, column, segments)
       grid.positions.push(x, ring.y, z)
-      grid.colors.push(...strainedColor(ring.color, ring.strain ?? 0, ring.y))
+      grid.colors.push(...creasedColor(strained, amplitude, depths[column] as number))
       grid.uvs.push(around[k] as number, ring.y / TEXTURE_UNIT_CM)
     }
   })
@@ -180,11 +252,9 @@ export function buildGrid(rings: LoftRing[], segments: number, foldCount: number
       grid.indices.push(current, above, current + 1, current + 1, above, above + 1)
     }
   }
-  grid.normals = smoothNormalsVertically(
-    gridNormals(grid.positions, rings.length, segments),
-    rings.length,
-    columns,
-  )
+  const raw = gridNormals(grid.positions, rings.length, segments)
+  const smooth = smoothNormalsVertically(raw, rings.length, columns)
+  grid.normals = blendCreaseNormals(raw, smooth, rings, segments)
   return grid
 }
 

@@ -1,5 +1,5 @@
 // Ткань, натянутая поверх: контур кольца расширяется до выпуклой оболочки того, что под ним.
-import type { LoftRing } from '../avatar/loft'
+import { creaseReach, type LoftRing } from '../avatar/loft'
 import { convexHull, radialProfile, smoothAround, type Point2 } from '../avatar/meshSlice'
 import { outlineRadii } from '../avatar/profile'
 
@@ -35,14 +35,15 @@ export function withRadii(ring: LoftRing, outline: number[]): LoftRing {
 /**
  * Расширяет кольцо так, чтобы все внутренние кольца были внутри с зазором gapCm (вместе
  * со своими складками). Берётся выпуклая оболочка контуров, как у натянутой ткани: над
- * двумя штанинами или ногами ткань идёт ровно, без бугров между ними. Складки самого
+ * двумя штанинами или ногами ткань идёт ровно, без бугров между ними. Складки и заломы
+ * внутренних колец входят в зазор. Складки самого
  * кольца идут наружу от его контура, поэтому контур берётся без них.
  */
 export function encloseRing(ring: LoftRing, inner: LoftRing[], gapCm: number): LoftRing {
   if (inner.length === 0) return ring
   const points = [
     ...ringPoints(ring, 0),
-    ...inner.flatMap((each) => ringPoints(each, each.foldDepth + gapCm)),
+    ...inner.flatMap((each) => ringPoints(each, each.foldDepth + creaseReach(each) + gapCm)),
   ]
   const center: Point2 = [ring.centerX, ring.centerZ]
   return withRadii(ring, radialProfile(convexHull(points), center, ENCLOSE_SEGMENTS))

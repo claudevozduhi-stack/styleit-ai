@@ -14,6 +14,7 @@ import {
 import { FIT_HEX, hexToRgb } from './colors'
 import { strainAt, zoneStrains, type ZoneStrain } from './strain'
 import { blendUnder, encloseRing, ringPoints } from './enclose'
+import { addCreases } from './wrinkles'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
 export type ColorMode = 'product' | 'fit'
@@ -485,5 +486,10 @@ export function buildGarment(
   }
   // Рукава и штанины вне зон сетки, поэтому всегда в цвете товара.
   const limbs = limbParts(body, spec, eases, product, strains)
-  return [torsoPart, ...(spec.legs ? joinLegsToTorso(limbs, torsoPart, body.heightCm) : limbs)]
+  const parts = [
+    torsoPart,
+    ...(spec.legs ? joinLegsToTorso(limbs, torsoPart, body.heightCm) : limbs),
+  ]
+  // Поперечные заломы там, где ткань мнётся в жизни: щиколотки, колени, локти, талия.
+  return addCreases(parts, category, body.landmarks)
 }
