@@ -80,10 +80,10 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 
 1. **Бэкенд на Render** (https://render.com, вход через GitHub).
    Быстрый путь: New → Blueprint → выбрать репозиторий; Render прочитает `render.yaml`
-   и спросит `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (можно оставить пустым) и `CORS_ORIGINS` (CORS можно оставить пустым до шага 3).
+   и спросит `ANTHROPIC_API_KEY` и `CORS_ORIGINS` (CORS можно оставить пустым до шага 3).
    Ручной путь: New → Web Service → выбрать репозиторий → Language: **Docker**,
    Dockerfile Path: `backend/Dockerfile`, Docker Build Context: `.` (корень), Instance Type: **Free**.
-   Environment Variables: `ANTHROPIC_API_KEY` (ключ), `CLAUDE_MODEL` = `claude-haiku-5-5`, `AI_PROVIDER` = `claude`.
+   Environment Variables: `ANTHROPIC_API_KEY` (ключ), `CLAUDE_MODEL` = `claude-haiku-5-5`.
    После сборки скопировать адрес вида `https://styleit-api.onrender.com` и проверить `.../health`.
 2. **Фронтенд на Vercel** (https://vercel.com, вход через GitHub):
    Add New → Project → репозиторий → Root Directory: `frontend` (Vite определится сам).
@@ -95,7 +95,7 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
    В Vercel переменная `VITE_API_URL` должна быть отмечена и для **Production**, и для **Preview**.
 
 Модель меняется переменной `CLAUDE_MODEL` на Render без правки кода (например, `claude-sonnet-5-5`:
-сильнее, но примерно в 20 раз дороже). Запасной Gemini включается `AI_PROVIDER` = `gemini` и `GEMINI_API_KEY`.
+сильнее, но примерно в 20 раз дороже).
 
 Если капсула отвечает «Anthropic отклонил ключ Claude»: создайте ключ заново в консоли Anthropic,
 вставьте в `ANTHROPIC_API_KEY` на Render и нажмите Save. «Закончились средства» — пополните Billing.
