@@ -40,6 +40,14 @@ export interface FittingSceneProps {
   colorMode: ColorMode
 }
 
+/** Отделка манекена: шероховатость основы, сила и матовость лака, доля отражения студии. */
+const MANNEQUIN_FINISH = {
+  roughness: 0.55,
+  clearcoat: 0.3,
+  clearcoatRoughness: 0.4,
+  envMapIntensity: 0.9,
+} as const
+
 /** Геометрия из готовых массивов; освобождается при смене данных. */
 function useGeometry(data: MeshData): BufferGeometry {
   const geometry = useMemo(() => {
@@ -56,12 +64,22 @@ function useGeometry(data: MeshData): BufferGeometry {
   return geometry
 }
 
-/** Матовый манекен, как в витрине магазина. */
+/**
+ * Манекен из окрашенного стеклопластика, как в витрине: полуматовая основа и тонкий
+ * лаковый слой с мягким широким бликом, поэтому форма тела читается и в рассеянном свете.
+ */
 function BodyMesh({ data }: { data: MeshData }) {
   const geometry = useGeometry(data)
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.6} metalness={0} />
+      <meshPhysicalMaterial
+        vertexColors
+        roughness={MANNEQUIN_FINISH.roughness}
+        metalness={0}
+        clearcoat={MANNEQUIN_FINISH.clearcoat}
+        clearcoatRoughness={MANNEQUIN_FINISH.clearcoatRoughness}
+        envMapIntensity={MANNEQUIN_FINISH.envMapIntensity}
+      />
     </mesh>
   )
 }

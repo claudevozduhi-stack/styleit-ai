@@ -11,21 +11,26 @@
 - вершины и треугольники группы «body» (без глаз, зубов, ресниц и вспомогательной геометрии);
 - центры суставов (joint-*): по ним фронтенд находит уровни колена, локтя, плеча и т. д.;
 - морфы: пол (поровну из трёх этнических вариантов, чтобы тело не изображало конкретную
-  внешность), вес, обхваты груди, талии и бёдер, а также сглаживание лица «как у манекена»;
+  внешность), вес, обхваты груди, талии и бёдер, а также наш морф «витринный манекен»
+  (tools/mannequin_shape.py): гладкая голова без черт лица, грудь без сосков, сомкнутые
+  пальцы;
 - номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей.
 
 Запуск из корня репозитория: python3 tools/build_body_model.py
+Нужен numpy (BSD-3-Clause) — только инструмент разработчика, в приложение не входит.
 """
 
 from __future__ import annotations
 
 import json
-import math
 import struct
 import sys
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
+
+import numpy as np
+from mannequin_shape import HandShares, mannequin_delta
 
 # Зафиксированный коммит MakeHuman: данные не поменяются без явного обновления.
 MAKEHUMAN_COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
@@ -88,17 +93,6 @@ JOINTS = (
     "r-ankle",
     "ground",
 )
-
-# Сглаживание лица и сосков: число шагов Таубина и их коэффициенты (без усадки объёма).
-FACE_SMOOTH_STEPS = 300
-TAUBIN_LAMBDA = 0.5
-TAUBIN_MU = -0.53
-# Поиск сосков (в дециметрах базовой сетки): окно по высоте и по расстоянию от середины,
-# полное сглаживание в радиусе NIPPLE_CORE и плавный спад до NIPPLE_EDGE.
-NIPPLE_Y = (2.5, 5.0)
-NIPPLE_X = (0.4, 1.8)
-NIPPLE_CORE = 0.35
-NIPPLE_EDGE = 0.7
 
 Vec = tuple[float, float, float]
 
@@ -211,78 +205,37 @@ def vertex_parts(
     return parts, head_share, arm_share
 
 
-def neighbours(triangles: list[tuple[int, int, int]], count: int) -> list[set[int]]:
-    """Соседние вершины по рёбрам треугольников."""
-    result: list[set[int]] = [set() for _ in range(count)]
-    for a, b, c in triangles:
-        result[a].update((b, c))
-        result[b].update((a, c))
-        result[c].update((a, b))
-    return result
+def bone_share(
+    weights: dict[str, list[list[float]]],
+    bones: tuple[str, ...],
+    side: str,
+    body_vertices: list[int],
+) -> np.ndarray:
+    """Суммарный вес костей bones (по началу имени) стороны side у каждой вершины тела."""
+    total = np.zeros(max(body_vertices) + 1)
+    for bone, bone_weights in weights.items():
+        if bone.endswith(side) and any(bone.startswith(prefix) for prefix in bones):
+            for index, weight in bone_weights:
+                if int(index) < len(total):
+                    total[int(index)] += weight
+    return np.clip(total[body_vertices], 0.0, 1.0)
 
 
-def nipple_strength(positions: list[Vec], parts: list[int]) -> list[float]:
-    """Сила сглаживания вокруг сосков: у каждой стороны — самая выступающая вперёд точка груди."""
-    centers: list[Vec] = []
-    for side in (1, -1):
-        candidates = [
-            point
-            for point, part in zip(positions, parts, strict=True)
-            if part == PART_IDS["torso"]
-            and NIPPLE_Y[0] < point[1] < NIPPLE_Y[1]
-            and NIPPLE_X[0] < point[0] * side < NIPPLE_X[1]
-        ]
-        centers.append(max(candidates, key=lambda point: point[2]))
-    strength = []
-    for point in positions:
-        distance = min(math.dist(point, center) for center in centers)
-        share = (NIPPLE_EDGE - distance) / (NIPPLE_EDGE - NIPPLE_CORE)
-        strength.append(min(max(share, 0.0), 1.0))
-    return strength
-
-
-def mannequin_delta(
-    positions: list[Vec],
-    triangles: list[tuple[int, int, int]],
-    head_share: list[float],
-    parts: list[int],
-) -> dict[int, Vec]:
-    """
-    Морф «манекен»: сглаживание Таубина головы и сосков. Нос, губы, глаза, уши и соски
-    растворяются в гладкой форме, а размер и очертания головы и груди сохраняются.
-    """
-    head = [min(max((share - 0.2) / 0.6, 0.0), 1.0) for share in head_share]
-    nipples = nipple_strength(positions, parts)
-    strength = [max(first, second) for first, second in zip(head, nipples, strict=True)]
-    links = neighbours(triangles, len(positions))
-    current = [list(point) for point in positions]
-    moving = [index for index, value in enumerate(strength) if value > 0]
-    for step in range(FACE_SMOOTH_STEPS * 2):
-        factor = TAUBIN_LAMBDA if step % 2 == 0 else TAUBIN_MU
-        updated = {}
-        for index in moving:
-            around = links[index]
-            if not around:
-                continue
-            mean = [
-                sum(current[other][axis] for other in around) / len(around)
-                for axis in range(3)
-            ]
-            weight = factor * strength[index]
-            updated[index] = [
-                current[index][axis] + weight * (mean[axis] - current[index][axis])
-                for axis in range(3)
-            ]
-        for index, point in updated.items():
-            current[index] = point
-    return {
-        index: (
-            current[index][0] - positions[index][0],
-            current[index][1] - positions[index][1],
-            current[index][2] - positions[index][2],
+def hand_shares(
+    weights: dict[str, list[list[float]]], body_vertices: list[int]
+) -> list[HandShares]:
+    """Доли весов костей обеих кистей: запястье, пальцы 2–5, большой палец, средний палец."""
+    fingers = ("finger2", "finger3", "finger4", "finger5")
+    return [
+        HandShares(
+            wrist=bone_share(weights, ("wrist",), side, body_vertices),
+            fingers=bone_share(weights, fingers, side, body_vertices),
+            thumb=bone_share(weights, ("finger1",), side, body_vertices),
+            middle_tip=bone_share(weights, ("finger3-3",), side, body_vertices),
+            middle_base=bone_share(weights, ("finger3-1",), side, body_vertices),
         )
-        for index in moving
-    }
+        for side in (".L", ".R")
+    ]
 
 
 def joint_deltas(target: dict[int, Vec], joints: dict[str, list[int]]) -> list[Vec]:
@@ -370,22 +323,21 @@ def main() -> int:
     body_head_share = [head_share[index] for index in body_vertices]
 
     targets = build_targets()
-    # Лицо и соски сглаживаются на теле своего пола: у женского и мужского тела они разные.
+    # Морф «манекен» строится на теле своего пола: у женского и мужского тела лицо,
+    # грудь и кисти разные.
+    hands = hand_shares(weights, body_vertices)
+    torso = np.array(body_parts) == PART_IDS["torso"]
     for gender in GENDERS:
-        shaped = [
-            tuple(
-                p + d
-                for p, d in zip(
-                    positions[i],
-                    targets[gender].get(body_vertices[i], (0.0, 0.0, 0.0)),
-                    strict=True,
-                )
-            )
-            for i in range(len(positions))
-        ]
-        smooth = mannequin_delta(shaped, triangles, body_head_share, body_parts)  # type: ignore[arg-type]
+        shaped = np.array(positions) + np.array(
+            [targets[gender].get(index, (0.0, 0.0, 0.0)) for index in body_vertices]
+        )
+        delta = mannequin_delta(
+            shaped, np.array(triangles), np.array(body_head_share), torso, hands
+        )
         targets[f"mannequin-{gender}"] = {
-            body_vertices[index]: delta for index, delta in smooth.items()
+            body_vertices[index]: (float(dx), float(dy), float(dz))
+            for index, (dx, dy, dz) in enumerate(delta)
+            if abs(dx) + abs(dy) + abs(dz) > 0
         }
 
     count = len(body_vertices)
