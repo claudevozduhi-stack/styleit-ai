@@ -12,6 +12,7 @@ import {
   Vector2,
   type Texture,
 } from 'three'
+import { shadeOutfitUnderHems } from './hemShadow'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Measurements } from '../../types/body'
@@ -151,7 +152,7 @@ function GarmentGroup({ data, garment }: { data: GarmentSceneData; garment: Scen
   const surface = useMemo(() => ({ kind, maps, bump }), [kind, maps, bump])
   return (
     <>
-      {data.meshes.map((mesh, index) => (
+      {[...data.meshes, ...data.collars].map((mesh, index) => (
         <GarmentMesh key={index} data={mesh} surface={surface} />
       ))}
       {data.trims.indices.length > 0 && <TrimMesh data={data.trims} />}
@@ -259,20 +260,24 @@ export default function FittingScene(props: FittingSceneProps) {
     queryFn: () => loadHumanModel(),
     staleTime: Infinity,
   })
-  const { body, bodyData } = useMemo(
+  const { body, bodyData: bareBody } = useMemo(
     () => sceneBody(measurements, human.data),
     [measurements, human.data],
   )
-  const garmentData = useMemo(
+  // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
+  const { bodyData, garments: garmentData } = useMemo(
     () =>
-      outfitSceneData(
-        body,
-        buildOutfit(body, garments, colorMode).map((parts, index) => {
-          const garment = garments[index] as SceneGarment
-          return { parts, category: garment.category, title: garment.title }
-        }),
+      shadeOutfitUnderHems(
+        bareBody,
+        outfitSceneData(
+          body,
+          buildOutfit(body, garments, colorMode).map((parts, index) => {
+            const garment = garments[index] as SceneGarment
+            return { parts, category: garment.category, title: garment.title }
+          }),
+        ),
       ),
-    [body, garments, colorMode],
+    [body, bareBody, garments, colorMode],
   )
   const heightM = body.heightCm * CM_TO_M
   const centerY = heightM * 0.55

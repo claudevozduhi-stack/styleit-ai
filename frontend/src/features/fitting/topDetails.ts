@@ -4,6 +4,7 @@
 import type { MeshData, Rgb } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import type { GarmentPart } from './garment'
+import { collarKindFor } from './collars'
 import { addJeansDetails } from './jeansDetails'
 import {
   curve,
@@ -134,8 +135,8 @@ function addRib(buffer: TrimBuffer, mesh: MeshData, heightCm: number): void {
   addLine(buffer, patternPath(canvas, canvas.front, around(canvas, heightCm), false), SEAM_LINE)
 }
 
-/** Худи: карман-кенгуру спереди и шнурки капюшона у горловины. */
-function addHoodieFront(buffer: TrimBuffer, mesh: MeshData): void {
+/** Худи: карман-кенгуру спереди и шнурки капюшона у горловины (только если есть капюшон). */
+function addHoodieFront(buffer: TrimBuffer, mesh: MeshData, hooded: boolean): void {
   if (!mesh.layout) return
   const bottom = patternCanvas(mesh, mesh.layout, 'bottom')
   const pocket = (inset: number): PatternPoint[] => [
@@ -149,6 +150,7 @@ function addHoodieFront(buffer: TrimBuffer, mesh: MeshData): void {
   addLine(buffer, patternPath(bottom, bottom.front, pocket(0), true), SEAM_LINE)
   addLine(buffer, patternPath(bottom, bottom.front, pocket(0.5), true), stitchLine(false))
   addRib(buffer, mesh, 6)
+  if (!hooded) return
   const top = patternCanvas(mesh, mesh.layout, 'top')
   for (const side of [-1, 1]) {
     const cord = patternPath(
@@ -210,9 +212,11 @@ const shirtDetails: GarmentExtras = (buffer, part, mesh) => {
 }
 
 /** Детали худи: карман, резинка низа и шнурки на туловище, резинка на манжетах. */
-const hoodieDetails: GarmentExtras = (buffer, part, mesh) => {
-  if (part.kind === 'torso') addHoodieFront(buffer, mesh)
-  else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addRib(buffer, mesh, 5)
+function hoodieDetails(hooded: boolean): GarmentExtras {
+  return (buffer, part, mesh) => {
+    if (part.kind === 'torso') addHoodieFront(buffer, mesh, hooded)
+    else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addRib(buffer, mesh, 5)
+  }
 }
 
 /** Пиджак или жакет: борт с двумя пуговицами по середине переда вместо молнии. */
@@ -250,7 +254,8 @@ export function garmentExtrasFor(category: Category, title = ''): GarmentExtras 
   const byCategory: Partial<Record<Category, GarmentExtras>> = {
     jeans: addJeansDetails,
     shirt: shirtDetails,
-    hoodie: hoodieDetails,
+    // Шнурки бывают только у капюшона: у свитшота и олимпийки их нет.
+    hoodie: hoodieDetails(collarKindFor(category, title) === 'hood'),
     jacket: jacketDetails,
   }
   return byCategory[category]

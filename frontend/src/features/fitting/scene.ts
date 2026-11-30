@@ -9,6 +9,7 @@ import { clearBody, wearOnSurface } from './bodyClearance'
 import { bodyOccluders, shadeGarmentMesh } from './occlusion'
 import { garmentTrims } from './seams'
 import { garmentExtrasFor } from './topDetails'
+import { collarKindFor, collarMeshes } from './collars'
 
 /** Сетки манекена: голова, туловище, ноги и руки с закрытыми и скруглёнными концами. */
 export function bodyMeshes(body: BodyModel): MeshData[] {
@@ -56,6 +57,8 @@ const BOTTOM_WEAR: ReadonlySet<Category> = new Set(['trousers', 'jeans', 'skirt'
 export interface GarmentSceneData {
   meshes: MeshData[]
   trims: MeshData
+  /** Капюшон, воротник или лацканы: та же ткань, отдельные сетки поверх горловины. */
+  collars: MeshData[]
 }
 
 /**
@@ -73,17 +76,23 @@ export function garmentSceneData(
 ): GarmentSceneData {
   const occluders = body ? bodyOccluders(body) : []
   const surface = under
-  const meshes = garmentMeshes(parts).map((mesh, index) => {
+  const cleared = garmentMeshes(parts).map((mesh, index) => {
     const part = parts[index] as GarmentPart
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
-    const cleared = surface ? clearBody(mesh, part.kind, surface) : mesh
-    return shadeGarmentMesh(cleared, occluders)
+    return surface ? clearBody(mesh, part.kind, surface) : mesh
   })
+  const meshes = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
   const fabric = fabricFor(category, title)
   const extras = garmentExtrasFor(category, title)
+  // Воротник ложится на ткань туловища; затенение дна складок у открытой полосы не нужно.
+  const collars = collarMeshes(collarKindFor(category, title), parts, cleared).map((mesh) => ({
+    ...shadeGarmentMesh({ ...mesh, layout: undefined }, occluders),
+    layout: mesh.layout,
+  }))
   return {
     meshes,
     trims: garmentTrims(parts, meshes, fabric, BOTTOM_WEAR.has(category), extras),
+    collars,
   }
 }
 
@@ -106,6 +115,10 @@ export function outfitSceneData(body: BodyModel, items: OutfitItem[]): GarmentSc
       data.meshes.forEach((mesh, index) => {
         const part = item.parts[index] as GarmentPart
         if (under) under = wearOnSurface(under, mesh, part.kind)
+      })
+      // Капюшон и воротник тоже под следующим слоем: куртка ложится поверх них.
+      data.collars.forEach((mesh) => {
+        if (under) under = wearOnSurface(under, mesh, 'torso')
       })
     }
     return data
