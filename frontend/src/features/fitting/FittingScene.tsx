@@ -152,7 +152,7 @@ function GarmentGroup({ data, garment }: { data: GarmentSceneData; garment: Scen
   const surface = useMemo(() => ({ kind, maps, bump }), [kind, maps, bump])
   return (
     <>
-      {data.meshes.map((mesh, index) => (
+      {[...data.meshes, ...data.collars].map((mesh, index) => (
         <GarmentMesh key={index} data={mesh} surface={surface} />
       ))}
       {data.trims.indices.length > 0 && <TrimMesh data={data.trims} />}

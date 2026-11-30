@@ -99,8 +99,16 @@ describe('тень под краем', () => {
 
 describe('образ слоями', () => {
   const legs = point([5, 45, 0], side)
-  const top: GarmentSceneData = { meshes: [tube(20, 50, 90)], trims: point([0, 0, 0], side) }
-  const trousers: GarmentSceneData = { meshes: [legs], trims: point([5, 45, 0], side) }
+  const top: GarmentSceneData = {
+    meshes: [tube(20, 50, 90)],
+    trims: point([0, 0, 0], side),
+    collars: [],
+  }
+  const trousers: GarmentSceneData = {
+    meshes: [legs],
+    trims: point([5, 45, 0], side),
+    collars: [],
+  }
 
   it('тело темнеет под краями вещей, нижний слой — под краем верхнего', () => {
     const result = shadeOutfitUnderHems([point([5, 45, 0], side)], [trousers, top])
