@@ -1,7 +1,7 @@
 // Сетка-«решётка» лофта: вершины колец, нормали, развёртка, треугольники и крышки.
 import type { LoftRing } from './loft'
 import { applyCreases, creaseAmplitude, type CreasedOutline } from './creaseWave'
-import { ringOutline } from './profile'
+import { foldWave, ringOutline } from './profile'
 
 /** Изменяемые массивы сетки, которые потом упаковываются в типизированные массивы. */
 export interface Grid {
@@ -226,6 +226,31 @@ function blendCreaseNormals(
   return result
 }
 
+/** Насколько провисание ткани меняется по складкам: доля ±, при глубине складок от 1 см. */
+const SAG_FOLD_SWING = 0.45
+/** Глубина складок, см, при которой подол идёт по ним полной волной. */
+const SAG_FOLD_FULL_CM = 1
+
+/**
+ * На сколько сантиметров опускается вершина кольца в столбце column под весом ткани.
+ * Выступающая наружу складка несёт больше ткани и висит ниже впадины, поэтому подол
+ * свободной вещи идёт волной вместе со складками, а не ровным кольцом.
+ */
+export function sagDrop(
+  ring: Pick<LoftRing, 'sag' | 'foldDepth' | 'y'>,
+  column: number,
+  segments: number,
+  foldCount: number,
+): number {
+  const amplitude = creaseAmplitude(ring.sag, column, segments)
+  if (amplitude <= 0) return 0
+  if (foldCount <= 0 || ring.foldDepth <= 0) return amplitude
+  const angle = (2 * Math.PI * column) / segments
+  const swing = SAG_FOLD_SWING * Math.min(ring.foldDepth / SAG_FOLD_FULL_CM, 1)
+  const wave = 2 * foldWave(foldCount, angle, foldPhase(ring.y)) - 1
+  return amplitude * (1 + swing * wave)
+}
+
 /** Строит вершины всех колец (с дублем шва для развёртки) и треугольники между ними. */
 export function buildGrid(rings: LoftRing[], segments: number, foldCount: number): Grid {
   const grid: Grid = { positions: [], normals: [], colors: [], uvs: [], indices: [] }
@@ -240,9 +265,11 @@ export function buildGrid(rings: LoftRing[], segments: number, foldCount: number
       const column = k % segments
       const [x, z] = outline[column] as [number, number]
       const amplitude = creaseAmplitude(ring.creases, column, segments)
-      grid.positions.push(x, ring.y, z)
+      const y = ring.y - sagDrop(ring, column, segments, foldCount)
+      grid.positions.push(x, y, z)
       grid.colors.push(...creasedColor(strained, amplitude, depths[column] as number))
-      grid.uvs.push(around[k] as number, ring.y / TEXTURE_UNIT_CM)
+      // Развёртка по настоящей высоте вершины: фактура тянется вместе с провисшей тканью.
+      grid.uvs.push(around[k] as number, y / TEXTURE_UNIT_CM)
     }
   })
   for (let i = 0; i < rings.length - 1; i += 1) {

@@ -15,6 +15,16 @@ import { FIT_HEX, hexToRgb } from './colors'
 import { strainAt, zoneStrains, type ZoneStrain } from './strain'
 import { blendUnder, encloseRing, ringPoints } from './enclose'
 import { addCreases } from './wrinkles'
+import { fabricFor } from './fabric'
+import {
+  addHemWeight,
+  backHangSlopes,
+  drapeFor,
+  flareScaleFor,
+  looseness,
+  stiffenFolds,
+  type FabricDrape,
+} from './drape'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
 export type ColorMode = 'product' | 'fit'
@@ -227,9 +237,11 @@ function hemRings(
   spec: GarmentSpec,
   eases: ZoneEase[],
   color: (y: number) => Rgb,
+  drape: FabricDrape,
 ): LoftRing[] {
-  const hem = spec.hem
-  if (!hem) return []
+  if (!spec.hem) return []
+  // Тяжёлая мягкая ткань опадает и расклёшивается меньше, жёсткая держит форму.
+  const hem = { ...spec.hem, flare: spec.hem.flare * flareScaleFor(drape) }
   const { hipsY } = body.landmarks
   const hipsEase = easeAt(eases, hipsY, spec.baseEaseCm)
   const hips = sectionAt(body.parts.torso.sections, hipsY)
@@ -345,8 +357,16 @@ function limbParts(
  */
 const DRAPE_SLOPE = 0.5
 
-/** Ниже груди контур сужается не круче DRAPE_SLOPE (только у сечений со скана). */
-function drapeBelowChest(sections: Section[], chestY: number): Section[] {
+/**
+ * Ниже груди контур сужается не круче DRAPE_SLOPE (только у сечений со скана).
+ * hang — 0..1, насколько свободная вещь висит сзади отвесно (см. backHangSlopes).
+ */
+function drapeBelowChest(
+  sections: Section[],
+  chestY: number,
+  drape: FabricDrape,
+  hang: number,
+): Section[] {
   const result = [...sections]
   for (let index = result.length - 2; index >= 0; index -= 1) {
     const section = result[index] as Section
@@ -354,9 +374,12 @@ function drapeBelowChest(sections: Section[], chestY: number): Section[] {
     if (above.y > chestY + 0.5 || !section.radii || !above.radii) continue
     const drop = DRAPE_SLOPE * (above.y - section.y)
     const aboveRadii = above.radii
+    const slopes = backHangSlopes(section.radii.length, drape, hang)
     result[index] = {
       ...section,
-      radii: section.radii.map((radius, k) => Math.max(radius, (aboveRadii[k] as number) - drop)),
+      radii: section.radii.map((radius, k) =>
+        Math.max(radius, (aboveRadii[k] as number) - drop * (slopes[k] as number)),
+      ),
     }
   }
   return result
@@ -367,7 +390,13 @@ function drapeBelowChest(sections: Section[], chestY: number): Section[] {
  * сужение тела между ног, поэтому сечения не уже бёдер. У брюк деталь заканчивается чуть
  * выше шага куполом шагового шва и закрывает верх штанин.
  */
-function garmentTorsoSections(body: BodyModel, bottom: number, top: number): Section[] {
+function garmentTorsoSections(
+  body: BodyModel,
+  bottom: number,
+  top: number,
+  drape: FabricDrape,
+  hang: number,
+): Section[] {
   const sections = sliceSections(body.parts.torso.sections, bottom, top)
   const hips = sectionAt(body.parts.torso.sections, body.landmarks.hipsY)
   const hanging = sections.map((section) => {
@@ -384,7 +413,7 @@ function garmentTorsoSections(body: BodyModel, bottom: number, top: number): Sec
         }
       : section
   })
-  const smooth = smoothRadii(drapeBelowChest(hanging, body.landmarks.chestY))
+  const smooth = smoothRadii(drapeBelowChest(hanging, body.landmarks.chestY, drape, hang))
   // Сглаживание не должно срезать выпуклости тела: контур не уже исходного сечения.
   return smooth.map((section, index) => {
     const original = hanging[index]?.radii
@@ -445,16 +474,22 @@ function joinLegsToTorso(
   })
 }
 
-/** Строит вещь выбранного размера на манекене. */
+/** Строит вещь выбранного размера на манекене; ткань (вес, жёсткость) — по названию товара. */
 export function buildGarment(
   body: BodyModel,
   category: Category,
   option: SizeOption,
   colorHex: string,
   mode: ColorMode,
+  title = '',
 ): GarmentPart[] {
   const spec = GARMENT_SPECS[category]
+  const fabric = fabricFor(category, title)
+  const drape = drapeFor(fabric)
   const eases = zoneEases(option, body.landmarks, spec.baseEaseCm)
+  // Свободная спина висит отвесно только у верха и платья: низ начинается ниже груди.
+  const isTop = !spec.legs && category !== 'skirt'
+  const hang = isTop ? looseness(easeAt(eases, body.landmarks.chestY, spec.baseEaseCm)) : 0
   const strains = zoneStrains(option, body.landmarks)
   const product = hexToRgb(colorHex)
   const band = 0.06 * body.heightCm
@@ -465,8 +500,8 @@ export function buildGarment(
   const torsoPart: GarmentPart = {
     kind: 'torso',
     rings: [
-      ...hemRings(body, spec, eases, colorAt),
-      ...garmentTorsoSections(body, bottom, top).map((section) =>
+      ...hemRings(body, spec, eases, colorAt, drape),
+      ...garmentTorsoSections(body, bottom, top, drape, hang).map((section) =>
         dressRing(
           section,
           easeAt(eases, section.y, spec.baseEaseCm),
@@ -490,6 +525,8 @@ export function buildGarment(
     torsoPart,
     ...(spec.legs ? joinLegsToTorso(limbs, torsoPart, body.heightCm) : limbs),
   ]
+  // Вес ткани тянет вниз свободные края, жёсткость делает складки реже и мельче.
+  const weighted = stiffenFolds(addHemWeight(parts, category, drape), drape)
   // Поперечные заломы там, где ткань мнётся в жизни: щиколотки, колени, локти, талия.
-  return addCreases(parts, category, body.landmarks)
+  return addCreases(weighted, category, body.landmarks, fabric)
 }

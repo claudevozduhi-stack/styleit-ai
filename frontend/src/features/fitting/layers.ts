@@ -153,7 +153,7 @@ export function buildOutfit(
   const worn: GarmentPart[] = []
   return garments.map((garment) => {
     const parts = layerOver(
-      buildGarment(body, garment.category, garment.option, garment.colorHex, mode),
+      buildGarment(body, garment.category, garment.option, garment.colorHex, mode, garment.title),
       worn,
     )
     worn.push(...parts)
