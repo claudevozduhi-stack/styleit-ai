@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { SizeOption } from '../../types/analysis'
 import { buildBodyModel } from '../avatar/sections'
+import { outlineRadii } from '../avatar/profile'
+import { ENCLOSE_SEGMENTS } from './enclose'
 import type { GarmentPart } from './garment'
 import { LAYER_GAP_CM, buildOutfit, layerOver } from './layers'
 
@@ -32,7 +34,10 @@ function option(shiftCm: number): SizeOption {
   }
 }
 
-/** Проверяет, что каждое кольцо детали outer на высоте деталей inner шире их с зазором. */
+/**
+ * Проверяет, что каждое кольцо детали outer на высоте деталей inner шире их с зазором
+ * по настоящему контуру спереди, сзади и с боков.
+ */
 function expectEncloses(outer: GarmentPart, inner: GarmentPart) {
   const ys = inner.rings.map((ring) => ring.y)
   const [low, high] = [Math.min(...ys), Math.max(...ys)]
@@ -43,8 +48,13 @@ function expectEncloses(outer: GarmentPart, inner: GarmentPart) {
   for (const ring of checked) {
     const innerRing = nearest(ring.y)
     if (Math.abs(innerRing.y - ring.y) > 0.01) continue
-    expect(ring.a).toBeGreaterThanOrEqual(innerRing.a + LAYER_GAP_CM - 1e-6)
-    expect(ring.b).toBeGreaterThanOrEqual(innerRing.b + LAYER_GAP_CM - 1e-6)
+    const outerRadii = outlineRadii(ring, ENCLOSE_SEGMENTS)
+    const innerRadii = outlineRadii(innerRing, ENCLOSE_SEGMENTS)
+    // По осям X и Z (там, где раньше сравнивались полуоси): контур, а не эллипс, потому что
+    // у сечений со скана полуоси эллипса не совпадают с настоящим контуром.
+    for (let k = 0; k < ENCLOSE_SEGMENTS; k += ENCLOSE_SEGMENTS / 4) {
+      expect(outerRadii[k]).toBeGreaterThanOrEqual((innerRadii[k] as number) + LAYER_GAP_CM - 1e-6)
+    }
   }
 }
 

@@ -129,8 +129,8 @@ export function creaseZones(
   category: Category,
   part: GarmentPart,
   landmarks: Landmarks,
+  fabric: FabricKind = fabricFor(category),
 ): CreaseZone[] {
-  const fabric = fabricFor(category)
   if (part.kind === 'leg') return legZones(landmarks, fabric)
   if (part.kind === 'sleeve') {
     const bottom = Math.min(...part.rings.map((ring) => ring.y))
@@ -175,15 +175,15 @@ export function ringCreases(
   return creases.some((depth) => depth > 1e-3) ? creases.map((depth) => depth * scale) : undefined
 }
 
-/** Добавляет поперечные заломы всем деталям вещи. */
+/** Добавляет поперечные заломы всем деталям вещи; ткань — по категории, если не задана. */
 export function addCreases(
   parts: GarmentPart[],
   category: Category,
   landmarks: Landmarks,
+  fabric: FabricKind = fabricFor(category),
 ): GarmentPart[] {
-  const fabric = fabricFor(category)
   return parts.map((part) => {
-    const zones = creaseZones(category, part, landmarks)
+    const zones = creaseZones(category, part, landmarks, fabric)
     if (zones.length === 0) return part
     const isTorso = part.kind === 'torso'
     return {

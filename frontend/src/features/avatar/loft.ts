@@ -28,6 +28,11 @@ export interface LoftRing {
    * у щиколотки, на сгибе локтя или под коленом. Нет — заломов нет (см. creaseWave.ts).
    */
   creases?: number[]
+  /**
+   * Насколько ткань опускается под своим весом, см, по равным углам (с +X к +Z): подол
+   * свободной вещи тянется вниз, сзади сильнее. Нет — кольцо ровное (см. fitting/drape.ts).
+   */
+  sag?: number[]
 }
 
 /** Данные сетки для BufferGeometry. Координаты в сантиметрах. */
@@ -209,6 +214,7 @@ export function interpolateRings(rings: LoftRing[], stepsPerSpan: number): LoftR
         foldDepth: r1.foldDepth + (r2.foldDepth - r1.foldDepth) * t,
         strain: (r1.strain ?? 0) + ((r2.strain ?? 0) - (r1.strain ?? 0)) * t,
         creases: mixCreases(r1.creases, r2.creases, t),
+        sag: mixCreases(r1.sag, r2.sag, t),
       })
     }
   }
@@ -250,6 +256,8 @@ export function domeRings(edge: LoftRing, dome: number, direction: 1 | -1): Loft
       b: edge.b * scale,
       foldDepth: edge.foldDepth * scale,
       creases: edge.creases?.map((depth) => depth * scale),
+      // Купол закрывает конец детали, ткань там лежит на теле и не провисает.
+      sag: undefined,
       radii: edge.radii?.map((radius) => radius * scale),
     }
   })
