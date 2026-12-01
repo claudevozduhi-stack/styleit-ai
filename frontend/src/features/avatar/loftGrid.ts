@@ -124,28 +124,41 @@ export function tilesAroundFor(outlines: Array<Array<[number, number]>>): number
 /** Сколько раз нормали сглаживаются по высоте: убирает «полосы» бликов между кольцами. */
 const NORMAL_SMOOTH_PASSES = 24
 
+/** Кольца, в пределах которых сглаживаются нормали: [from, to] включительно. */
+export interface RowRange {
+  from: number
+  to: number
+}
+
 /**
  * Сглаживает нормали вдоль высоты (каждая — среднее с кольцом выше и ниже).
  * Мелкие ступеньки радиуса между кольцами иначе дают на гладкой и тёмной ткани
  * горизонтальные полосы блика; складки идут вдоль высоты, поэтому они сохраняются.
+ * range ограничивает сглаживание кольцами самой детали: сгиб подгиба на краю смотрит
+ * вниз и иначе «загибал» бы нормали ткани над ним (изнанка у подола светилась бы сверху).
  */
 export function smoothNormalsVertically(
   normals: number[],
   ringCount: number,
   columns: number,
   passes = NORMAL_SMOOTH_PASSES,
+  range: RowRange = { from: 0, to: ringCount - 1 },
 ): number[] {
   let current = normals
+  const first = Math.max(range.from, 1)
+  const last = Math.min(range.to, ringCount - 2)
   for (let pass = 0; pass < passes; pass += 1) {
     const next = current.slice()
-    for (let i = 1; i < ringCount - 1; i += 1) {
+    for (let i = first; i <= last; i += 1) {
+      const below = (Math.max(i - 1, range.from) - i) * columns * 3
+      const above = (Math.min(i + 1, range.to) - i) * columns * 3
       for (let k = 0; k < columns; k += 1) {
         const offset = (i * columns + k) * 3
         const sum = [0, 1, 2].map(
           (axis) =>
-            (current[offset - columns * 3 + axis] as number) +
+            (current[offset + below + axis] as number) +
             2 * (current[offset + axis] as number) +
-            (current[offset + columns * 3 + axis] as number),
+            (current[offset + above + axis] as number),
         )
         const length = Math.hypot(sum[0] as number, sum[1] as number, sum[2] as number) || 1
         for (let axis = 0; axis < 3; axis += 1) next[offset + axis] = (sum[axis] as number) / length
@@ -252,7 +265,12 @@ export function sagDrop(
 }
 
 /** Строит вершины всех колец (с дублем шва для развёртки) и треугольники между ними. */
-export function buildGrid(rings: LoftRing[], segments: number, foldCount: number): Grid {
+export function buildGrid(
+  rings: LoftRing[],
+  segments: number,
+  foldCount: number,
+  smoothRange?: RowRange,
+): Grid {
   const grid: Grid = { positions: [], normals: [], colors: [], uvs: [], indices: [] }
   const columns = segments + 1
   const creased = creasedOutlines(rings, segments, foldCount)
@@ -280,7 +298,7 @@ export function buildGrid(rings: LoftRing[], segments: number, foldCount: number
     }
   }
   const raw = gridNormals(grid.positions, rings.length, segments)
-  const smooth = smoothNormalsVertically(raw, rings.length, columns)
+  const smooth = smoothNormalsVertically(raw, rings.length, columns, undefined, smoothRange)
   grid.normals = blendCreaseNormals(raw, smooth, rings, segments)
   return grid
 }

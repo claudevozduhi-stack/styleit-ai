@@ -103,11 +103,13 @@ describe('образ слоями', () => {
     meshes: [tube(20, 50, 90)],
     trims: point([0, 0, 0], side),
     collars: [],
+    facings: [],
   }
   const trousers: GarmentSceneData = {
     meshes: [legs],
     trims: point([5, 45, 0], side),
     collars: [],
+    facings: [],
   }
 
   it('тело темнеет под краями вещей, нижний слой — под краем верхнего', () => {

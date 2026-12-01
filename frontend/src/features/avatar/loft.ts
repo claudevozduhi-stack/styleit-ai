@@ -45,6 +45,12 @@ export interface MeshData {
   indices: Uint32Array
   /** Устройство решётки лофта: нужно, чтобы проложить по поверхности швы и строчку. */
   layout?: GridLayout
+  /**
+   * Доля рассеянного света по вершинам, пары чисел: для лицевой стороны треугольника и для
+   * обратной. Внутри вещи (изнанка, подгиб) света меньше, чем снаружи. Нет — обе стороны 1
+   * (см. fitting/inside.ts).
+   */
+  cavity?: Float32Array
 }
 
 /**
@@ -222,15 +228,22 @@ export function interpolateRings(rings: LoftRing[], stepsPerSpan: number): LoftR
   return result
 }
 
-/** Подгиб изнутри чуть темнее лицевой стороны: край читается как обработанный шов. */
+/** Торец сгиба чуть темнее лицевой стороны: край читается как обработанный шов. */
 const HEM_SHADE = 0.8
 
-/** Подгиб ткани на открытом краю: кольцо чуть внутри и выше (или ниже) края. */
+/** Насколько (в долях толщины) сгиб подгиба поднят над краем: сгиб чуть скруглён. */
+const HEM_FOLD_LIFT = 0.25
+
+/**
+ * Сгиб ткани на открытом краю: кольцо на толщину ткани внутрь и почти на той же высоте.
+ * Полоса между краем и этим кольцом — торец сгиба; от него вверх (или вниз у горловины)
+ * изнутри идёт подгиб, который строится уже по готовой сетке (см. fitting/hemFacing.ts).
+ */
 function hemRing(edge: LoftRing, thickness: number, direction: 1 | -1): LoftRing {
   return {
     ...edge,
     color: [edge.color[0] * HEM_SHADE, edge.color[1] * HEM_SHADE, edge.color[2] * HEM_SHADE],
-    y: edge.y + direction * thickness,
+    y: edge.y + direction * thickness * HEM_FOLD_LIFT,
     a: Math.max(edge.a - thickness, 0.1),
     b: Math.max(edge.b - thickness, 0.1),
     foldDepth: 0,
@@ -299,10 +312,22 @@ function gridLayout(rows: number, options: LoftOptions): GridLayout {
   }
 }
 
+/**
+ * Кольца, где сглаживаются нормали: вся сетка без сгибов подгиба на открытых краях
+ * (купола закрытых концов сглаживаются вместе с деталью, чтобы на плече не было шва света).
+ */
+export function partRows(layout: GridLayout): { from: number; to: number } {
+  return {
+    from: layout.openBottom ? layout.firstRow : 0,
+    to: layout.openTop ? layout.lastRow : layout.rows - 1,
+  }
+}
+
 /** Строит сетку через кольца: вершины, нормали, развёртку и по два треугольника на «квадрат». */
 export function loftMesh(sourceRings: LoftRing[], options: LoftOptions = DEFAULT_LOFT): MeshData {
   const rings = prepareRings(sourceRings, options)
-  const grid = buildGrid(rings, options.radialSegments, options.foldCount)
+  const layout = gridLayout(rings.length, options)
+  const grid = buildGrid(rings, options.radialSegments, options.foldCount, partRows(layout))
   const first = rings[0]
   const last = rings[rings.length - 1]
   if (options.capBottom && first) addCap(grid, first, 0, options.radialSegments, -1)
@@ -313,6 +338,6 @@ export function loftMesh(sourceRings: LoftRing[], options: LoftOptions = DEFAULT
     colors: new Float32Array(grid.colors),
     uvs: new Float32Array(grid.uvs),
     indices: new Uint32Array(grid.indices),
-    layout: gridLayout(rings.length, options),
+    layout,
   }
 }

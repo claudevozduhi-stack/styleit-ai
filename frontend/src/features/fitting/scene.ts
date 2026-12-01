@@ -10,6 +10,8 @@ import { bodyOccluders, shadeGarmentMesh } from './occlusion'
 import { garmentTrims } from './seams'
 import { garmentExtrasFor } from './topDetails'
 import { collarKindFor, collarMeshes } from './collars'
+import { garmentFacings } from './hemFacing'
+import { withCavity } from './inside'
 
 /** Сетки манекена: голова, туловище, ноги и руки с закрытыми и скруглёнными концами. */
 export function bodyMeshes(body: BodyModel): MeshData[] {
@@ -59,6 +61,8 @@ export interface GarmentSceneData {
   trims: MeshData
   /** Капюшон, воротник или лацканы: та же ткань, отдельные сетки поверх горловины. */
   collars: MeshData[]
+  /** Подгибы изнутри у подола, манжет, низа штанин, горловины и пояса (та же ткань). */
+  facings: MeshData[]
 }
 
 /**
@@ -90,9 +94,11 @@ export function garmentSceneData(
     layout: mesh.layout,
   }))
   return {
-    meshes,
+    // Доля света изнанки: внутри трубы детали темнее, чем у открытого края.
+    meshes: meshes.map((mesh) => withCavity(mesh)),
     trims: garmentTrims(parts, meshes, fabric, BOTTOM_WEAR.has(category), extras),
-    collars,
+    collars: collars.map((mesh) => withCavity(mesh, true)),
+    facings: garmentFacings(meshes, parts),
   }
 }
 

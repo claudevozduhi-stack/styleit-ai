@@ -2,7 +2,7 @@
 // ткани (у подмышки, плеча, на изгибе между сечениями), ткань в этом месте отодвигается
 // наружу. Так манекен не просвечивает ни при каком размере.
 import { gridNormals, smoothNormalsVertically } from '../avatar/loftGrid'
-import type { MeshData } from '../avatar/loft'
+import { partRows, type MeshData } from '../avatar/loft'
 import { PART } from '../avatar/humanModel'
 import type { BodySurface } from '../avatar/sections'
 import type { GarmentPartKind } from './garment'
@@ -193,6 +193,7 @@ export function clearBody(mesh: MeshData, kind: GarmentPartKind, surface: BodySu
   const gridCount = rows * columns * 3
   const gridPositions = Array.from(positions.subarray(0, gridCount))
   const normals = mesh.normals.slice()
-  normals.set(smoothNormalsVertically(gridNormals(gridPositions, rows, around), rows, columns))
+  const raw = gridNormals(gridPositions, rows, around)
+  normals.set(smoothNormalsVertically(raw, rows, columns, undefined, partRows(layout)))
   return { ...mesh, positions, normals }
 }
