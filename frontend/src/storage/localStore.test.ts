@@ -3,7 +3,9 @@ import type { Measurements } from '../types/body'
 import {
   clearAllUserData,
   isValidMeasurements,
+  loadMannequinFinish,
   loadMeasurements,
+  saveMannequinFinish,
   saveMeasurements,
 } from './localStore'
 
@@ -40,5 +42,19 @@ describe('localStore', () => {
     clearAllUserData()
     expect(loadMeasurements()).toBeNull()
     expect(window.localStorage.getItem('other-app')).toBe('keep')
+  })
+
+  it('хранит отделку манекена, по умолчанию белую, и не верит повреждённому значению', () => {
+    expect(loadMannequinFinish()).toBe('white')
+    expect(saveMannequinFinish('nude')).toBe(true)
+    expect(loadMannequinFinish()).toBe('nude')
+    window.localStorage.setItem('styleit:mannequin-finish', '"золотой"')
+    expect(loadMannequinFinish()).toBe('white')
+  })
+
+  it('«Удалить мои данные» стирает и отделку манекена', () => {
+    saveMannequinFinish('graphite')
+    clearAllUserData()
+    expect(loadMannequinFinish()).toBe('white')
   })
 })

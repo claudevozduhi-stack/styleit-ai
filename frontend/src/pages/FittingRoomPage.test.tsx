@@ -3,16 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { saveCapsule, saveMeasurements } from '../storage/localStore'
+import { loadMannequinFinish, saveCapsule, saveMeasurements } from '../storage/localStore'
 import { capsule } from '../tests/fixtures'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
 import { FittingRoomPage } from './FittingRoomPage'
 
 // В jsdom нет WebGL, поэтому 3D-сцену подменяем: проверяем, какой размер и режим ей передан.
 vi.mock('../features/fitting/FittingScene', () => ({
-  default: ({ garments, colorMode }: { garments: { option: SizeOption }[]; colorMode: string }) => (
+  default: (props: { garments: { option: SizeOption }[]; colorMode: string; finish: string }) => (
     <div data-testid="scene">
-      {garments.map((garment) => garment.option.size_label).join(',')}:{colorMode}
+      {props.garments.map((garment) => garment.option.size_label).join(',')}:{props.colorMode}:
+      {props.finish}
     </div>
   ),
 }))
@@ -82,6 +83,19 @@ describe('FittingRoomPage', () => {
 
     fireEvent.click(screen.getByLabelText('Показать посадку цветом'))
     expect(screen.getByTestId('scene')).toHaveTextContent('M:product')
+  })
+
+  it('меняет отделку манекена и запоминает её в браузере', async () => {
+    saveCapsule(capsule)
+    vi.spyOn(api, 'recommendSize').mockResolvedValue(recommendation)
+    renderAt('/fitting/1')
+
+    expect(await screen.findByTestId('scene')).toHaveTextContent(':white')
+    const graphite = screen.getByRole('button', { name: 'Манекен: графит' })
+    fireEvent.click(graphite)
+    expect(screen.getByTestId('scene')).toHaveTextContent(':graphite')
+    expect(graphite).toHaveAttribute('aria-pressed', 'true')
+    expect(loadMannequinFinish()).toBe('graphite')
   })
 
   it('показывает ошибку сервера', async () => {
