@@ -154,6 +154,7 @@ export function shadeOutfitUnderHems(
         meshes: data.meshes.map((mesh) => shadeUnderOpenings(mesh, above)),
         trims: shadeUnderOpenings(data.trims, above),
         collars: data.collars.map((mesh) => shadeUnderOpenings(mesh, above)),
+        facings: data.facings.map((mesh) => shadeUnderOpenings(mesh, above)),
       }
     }),
   }

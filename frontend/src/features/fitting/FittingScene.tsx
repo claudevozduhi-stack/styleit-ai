@@ -26,6 +26,8 @@ import { buildBodyModel, type BodyModel } from '../avatar/sections'
 import { MANNEQUIN_HEX, hexToRgb, srgbToLinear } from './colors'
 import { FABRIC_LOOK, fabricFor, roughnessFactor, type FabricKind } from './fabric'
 import { useFabricBump, useFabricMaps, type FabricMaps } from './fabricMaps'
+import { REVERSE_LOOK } from './inside'
+import { REVERSE_PROGRAM_KEY, patchReverseSide } from './reverseShader'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
 import { bodyMeshes, outfitSceneData, type GarmentSceneData } from './scene'
@@ -58,6 +60,9 @@ function useGeometry(data: MeshData): BufferGeometry {
     // Цвета вершин заданы в sRGB, а свет считается в линейном пространстве.
     result.setAttribute('color', new BufferAttribute(data.colors.map(srgbToLinear), 3))
     result.setAttribute('uv', new BufferAttribute(data.uvs, 2))
+    // Доля света лицевой и обратной стороны (изнанка); у тела и швов — полный свет.
+    const cavity = data.cavity ?? new Float32Array((data.positions.length / 3) * 2).fill(1)
+    result.setAttribute('cavity', new BufferAttribute(cavity, 2))
     result.setIndex(new BufferAttribute(data.indices, 1))
     return result
   }, [data])
@@ -94,7 +99,8 @@ interface FabricSurface {
 
 /**
  * Ткань: отблеск ворса (sheen), у кожи — лаковый слой. Рельеф и матовость берутся из
- * карт-сканов; пока их нет — процедурный рельеф и ровная шероховатость.
+ * карт-сканов; пока их нет — процедурный рельеф и ровная шероховатость. Обратная сторона
+ * рисуется изнанкой этой ткани, внутри вещи свет приглушён (см. reverseShader.ts).
  */
 function GarmentMesh({ data, surface }: { data: MeshData; surface: FabricSurface }) {
   const geometry = useGeometry(data)
@@ -107,8 +113,10 @@ function GarmentMesh({ data, surface }: { data: MeshData; surface: FabricSurface
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
       <meshPhysicalMaterial
-        // Новый материал при смене набора карт: шейдеру нужно пересобраться.
-        key={maps ? 'scanned' : 'procedural'}
+        // Новый материал при смене ткани или набора карт: шейдеру нужно пересобраться.
+        key={`${surface.kind}-${maps ? 'scanned' : 'procedural'}`}
+        onBeforeCompile={(shader) => patchReverseSide(shader, REVERSE_LOOK[surface.kind])}
+        customProgramCacheKey={() => REVERSE_PROGRAM_KEY}
         vertexColors
         side={DoubleSide}
         roughness={maps ? roughnessFactor(look) : look.roughness}
@@ -152,7 +160,7 @@ function GarmentGroup({ data, garment }: { data: GarmentSceneData; garment: Scen
   const surface = useMemo(() => ({ kind, maps, bump }), [kind, maps, bump])
   return (
     <>
-      {[...data.meshes, ...data.collars].map((mesh, index) => (
+      {[...data.meshes, ...data.collars, ...data.facings].map((mesh, index) => (
         <GarmentMesh key={index} data={mesh} surface={surface} />
       ))}
       {data.trims.indices.length > 0 && <TrimMesh data={data.trims} />}
