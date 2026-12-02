@@ -6,6 +6,8 @@ import { NO_FEATURES, outlineRadii, type Features } from './profile'
 import type { Section } from './sections'
 
 /** Цвет вершины в линейных долях 0..1. */
+import type { SeamAttributes } from './mannequinSeams'
+
 export type Rgb = readonly [number, number, number]
 
 /** Сечение, готовое к построению: полуоси посчитаны, у каждого кольца свой цвет. */
@@ -51,6 +53,11 @@ export interface MeshData {
    * (см. fitting/inside.ts).
    */
   cavity?: Float32Array
+  /**
+   * Разъёмные стыки манекена: по три расстояния до плоскостей стыков (см) и три маски на
+   * вершину. Нет — стыков на сетке нет (см. avatar/mannequinSeams.ts).
+   */
+  seams?: SeamAttributes
 }
 
 /**

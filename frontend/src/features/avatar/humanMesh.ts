@@ -1,7 +1,9 @@
 // Сетка анатомического тела для сцены: только вершины тела (без центров суставов),
-// сглаженные нормали и цвет манекена с мягким затенением впадин. Чистые функции без three.js.
+// сглаженные нормали, мягкое затенение впадин и разъёмные стыки манекена.
+// Чистые функции без three.js.
 import type { MeshData, Rgb } from './loft'
 import type { HumanModel } from './humanModel'
+import { seamAttributes, seamPlanes } from './mannequinSeams'
 
 /** Нормали вершин: сумма нормалей прилегающих треугольников (с весом по площади). */
 export function vertexNormals(
@@ -114,7 +116,11 @@ export function cavityShading(
   return depth.map((value) => 1 - CAVITY_DARKEN * Math.min(Math.max(value / CAVITY_FULL_CM, 0), 1))
 }
 
-/** Сетка подогнанного тела; positions — вершины после fitHuman (в см). */
+/**
+ * Сетка подогнанного тела; positions — вершины после fitHuman (в см, с центрами суставов).
+ * color умножается на затенение впадин; в сцене это белый, а цвет отделки манекена
+ * задаёт материал, чтобы смена отделки не пересчитывала сетку.
+ */
 export function humanMeshData(model: HumanModel, positions: Float32Array, color: Rgb): MeshData {
   const count = model.vertexCount
   const body = positions.slice(0, count * 3)
@@ -133,5 +139,6 @@ export function humanMeshData(model: HumanModel, positions: Float32Array, color:
     // Фактуры у манекена нет, развёртка нужна только для единого формата сетки.
     uvs: new Float32Array(count * 2),
     indices,
+    seams: seamAttributes(model, positions, seamPlanes(model, positions)),
   }
 }

@@ -8,6 +8,8 @@ import { formatKzt } from '../features/capsule/labels'
 import { findOutfit, type Outfit } from '../features/capsule/outfits'
 import { ColorModeSwitch, SizeSwitcher, TightWarning } from '../features/fitting/FitPanel'
 import type { ColorMode } from '../features/fitting/garment'
+import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
+import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadColorType, loadMeasurements } from '../storage/localStore'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
@@ -60,6 +62,7 @@ export function LookPage() {
   const [outfit] = useState(() => loadOutfit(outfitId))
   const [picked, setPicked] = useState<Record<number, SizeOption>>({})
   const [colorMode, setColorMode] = useState<ColorMode>('product')
+  const [finish, setFinish] = useMannequinFinish()
   const sizes = useOutfitSizes(outfit, measurements)
   // Переход с карточки внизу капсулы: открываем образ сверху, с манекена.
   // Фигурные скобки обязательны: в новых браузерах scrollTo возвращает Promise, а React
@@ -102,14 +105,20 @@ export function LookPage() {
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <div className="h-[420px] overflow-hidden rounded-lg bg-white shadow-sm md:h-[560px]">
+        <div className="relative h-[420px] overflow-hidden rounded-lg bg-white shadow-sm md:h-[560px]">
           {sizes.data ? (
             <Suspense fallback={<p className="p-4">Загружаем 3D…</p>}>
-              <FittingScene measurements={measurements} garments={garments} colorMode={colorMode} />
+              <FittingScene
+                measurements={measurements}
+                garments={garments}
+                colorMode={colorMode}
+                finish={finish}
+              />
             </Suspense>
           ) : (
             <p className="p-4">Считаем посадку…</p>
           )}
+          <MannequinFinishSwitch finish={finish} onChange={setFinish} />
         </div>
         <div className="space-y-4">
           <ColorModeSwitch colorMode={colorMode} onColorModeChange={setColorMode} />

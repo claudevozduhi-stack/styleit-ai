@@ -1,5 +1,5 @@
-// 3D-сцена примерочной: анатомическое тело по меркам (MakeHuman, CC0) и вещи слоями.
-// Пока файл модели грузится или если он недоступен, показывается процедурный манекен.
+// 3D-сцена примерочной: анатомическое тело по меркам (MakeHuman, CC0) на витринной стойке
+// и вещи слоями. Пока файл модели грузится или если он недоступен — процедурный манекен.
 // Загружается лениво (React.lazy), чтобы three.js не утяжелял остальные страницы.
 import { Canvas, useThree } from '@react-three/fiber'
 import { useQuery } from '@tanstack/react-query'
@@ -23,10 +23,14 @@ import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
-import { MANNEQUIN_HEX, hexToRgb, srgbToLinear } from './colors'
+import { srgbToLinear } from './colors'
 import { FABRIC_LOOK, fabricFor, roughnessFactor, type FabricKind } from './fabric'
 import { useFabricBump, useFabricMaps, type FabricMaps } from './fabricMaps'
 import { REVERSE_LOOK } from './inside'
+import { MANNEQUIN_FINISHES, type FinishLook, type MannequinFinish } from './mannequinFinish'
+import { SEAM_PROGRAM_KEY, patchMannequinSeams } from './mannequinShader'
+import { STAND_BASE_THICKNESS_CM, standLayout } from './mannequinStand'
+import { MannequinStand } from './StandMesh'
 import { REVERSE_PROGRAM_KEY, patchReverseSide } from './reverseShader'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
@@ -35,21 +39,21 @@ import { bodyMeshes, outfitSceneData, type GarmentSceneData } from './scene'
 /** Сантиметры модели → метры сцены. */
 const CM_TO_M = 0.01
 const BACKGROUND_HEX = '#f3f1ee'
+/** Высота точки обзора (доля роста) и расстояние камеры (м). */
+const CAMERA_TARGET_SHARE = 0.5
+const CAMERA_DISTANCE_M = 2.75
 
 export interface FittingSceneProps {
   measurements: Measurements
   /** Вещи снизу вверх по слоям: низ или платье, верх, верхняя одежда. */
   garments: SceneGarment[]
   colorMode: ColorMode
+  /** Отделка манекена: белый, телесный или графит. */
+  finish: MannequinFinish
 }
 
-/** Отделка манекена: шероховатость основы, сила и матовость лака, доля отражения студии. */
-const MANNEQUIN_FINISH = {
-  roughness: 0.55,
-  clearcoat: 0.3,
-  clearcoatRoughness: 0.4,
-  envMapIntensity: 0.9,
-} as const
+/** Белые вершины тела: цвет отделки задаёт материал, вершины несут только затенение. */
+const BODY_VERTEX_COLOR = [1, 1, 1] as const
 
 /** Геометрия из готовых массивов; освобождается при смене данных. */
 function useGeometry(data: MeshData): BufferGeometry {
@@ -63,6 +67,16 @@ function useGeometry(data: MeshData): BufferGeometry {
     // Доля света лицевой и обратной стороны (изнанка); у тела и швов — полный свет.
     const cavity = data.cavity ?? new Float32Array((data.positions.length / 3) * 2).fill(1)
     result.setAttribute('cavity', new BufferAttribute(cavity, 2))
+    // Стыки манекена: у вещей и процедурного тела их нет — маски нулевые.
+    const count = data.positions.length / 3
+    result.setAttribute(
+      'seamDistance',
+      new BufferAttribute(data.seams?.distances ?? new Float32Array(count * 3), 3),
+    )
+    result.setAttribute(
+      'seamMask',
+      new BufferAttribute(data.seams?.masks ?? new Float32Array(count * 3), 3),
+    )
     result.setIndex(new BufferAttribute(data.indices, 1))
     return result
   }, [data])
@@ -71,20 +85,26 @@ function useGeometry(data: MeshData): BufferGeometry {
 }
 
 /**
- * Манекен из окрашенного стеклопластика, как в витрине: полуматовая основа и тонкий
- * лаковый слой с мягким широким бликом, поэтому форма тела читается и в рассеянном свете.
+ * Манекен из окрашенного стеклопластика, как в витрине: основа с тонким лаковым слоем и
+ * мягким широким бликом, поэтому форма тела читается и в рассеянном свете; по шее, плечам
+ * и запястьям идут тонкие канавки разъёмных стыков.
  */
-function BodyMesh({ data }: { data: MeshData }) {
+function BodyMesh({ data, look }: { data: MeshData; look: FinishLook }) {
   const geometry = useGeometry(data)
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
       <meshPhysicalMaterial
+        // Новый материал при смене отделки: затемнение стыка задаётся при сборке шейдера.
+        key={look.hex}
+        onBeforeCompile={(shader) => patchMannequinSeams(shader, look.seamDarken)}
+        customProgramCacheKey={() => SEAM_PROGRAM_KEY}
         vertexColors
-        roughness={MANNEQUIN_FINISH.roughness}
+        color={look.hex}
+        roughness={look.roughness}
         metalness={0}
-        clearcoat={MANNEQUIN_FINISH.clearcoat}
-        clearcoatRoughness={MANNEQUIN_FINISH.clearcoatRoughness}
-        envMapIntensity={MANNEQUIN_FINISH.envMapIntensity}
+        clearcoat={look.clearcoat}
+        clearcoatRoughness={look.clearcoatRoughness}
+        envMapIntensity={look.envMapIntensity}
       />
     </mesh>
   )
@@ -256,13 +276,16 @@ function sceneBody(
   const fitted = fitHuman(model, measurements)
   return {
     body: humanBodyModel(model, fitted),
-    bodyData: [humanMeshData(model, fitted.positions, hexToRgb(MANNEQUIN_HEX))],
+    bodyData: [humanMeshData(model, fitted.positions, BODY_VERTEX_COLOR)],
   }
 }
 
-/** Сцена: свет, пол с мягкой тенью, манекен, вещи и вращение камеры пальцем или мышью. */
+/**
+ * Сцена: свет, пол с мягкой тенью, стойка, манекен на ней, вещи и вращение камеры пальцем
+ * или мышью. Тело и вещи подняты на толщину основания стойки.
+ */
 export default function FittingScene(props: FittingSceneProps) {
-  const { measurements, garments, colorMode } = props
+  const { measurements, garments, colorMode, finish } = props
   const human = useQuery({
     queryKey: ['human-model'],
     queryFn: () => loadHumanModel(),
@@ -287,10 +310,17 @@ export default function FittingScene(props: FittingSceneProps) {
       ),
     [body, bareBody, garments, colorMode],
   )
+  const stand = useMemo(() => standLayout(bareBody, body.heightCm), [bareBody, body.heightCm])
+  const look = MANNEQUIN_FINISHES[finish]
   const heightM = body.heightCm * CM_TO_M
-  const centerY = heightM * 0.55
+  // Точка обзора чуть ниже середины роста: в кадр входит и основание стойки.
+  const centerY = heightM * CAMERA_TARGET_SHARE
   return (
-    <Canvas shadows="soft" camera={{ position: [0, centerY, 2.6], fov: 40 }} dpr={[1, 2]}>
+    <Canvas
+      shadows="soft"
+      camera={{ position: [0, centerY, CAMERA_DISTANCE_M], fov: 40 }}
+      dpr={[1, 2]}
+    >
       <color attach="background" args={[BACKGROUND_HEX]} />
       <StudioEnvironment />
       <StudioLights height={heightM} />
@@ -299,8 +329,11 @@ export default function FittingScene(props: FittingSceneProps) {
         <shadowMaterial opacity={0.18} />
       </mesh>
       <group scale={CM_TO_M}>
+        <MannequinStand layout={stand} />
+      </group>
+      <group scale={CM_TO_M} position={[0, STAND_BASE_THICKNESS_CM * CM_TO_M, 0]}>
         {bodyData.map((data, index) => (
-          <BodyMesh key={`body-${index}`} data={data} />
+          <BodyMesh key={`body-${index}`} data={data} look={look} />
         ))}
         {garmentData.map((data, index) => (
           <GarmentGroup

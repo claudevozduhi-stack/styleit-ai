@@ -1,7 +1,6 @@
 // Сборка сеток сцены примерочной из модели тела и деталей вещи (без three.js, для тестов).
-import { DEFAULT_LOFT, loftMesh, toRing, type MeshData } from '../avatar/loft'
+import { DEFAULT_LOFT, loftMesh, toRing, type MeshData, type Rgb } from '../avatar/loft'
 import type { BodyModel, BodySurface } from '../avatar/sections'
-import { MANNEQUIN_HEX, hexToRgb } from './colors'
 import type { Category } from '../../types/catalog'
 import { fabricFor } from './fabric'
 import type { GarmentPart } from './garment'
@@ -13,9 +12,12 @@ import { collarKindFor, collarMeshes } from './collars'
 import { garmentFacings } from './hemFacing'
 import { withCavity } from './inside'
 
+/** Белые вершины: цвет отделки манекена задаёт материал сцены (см. mannequinFinish.ts). */
+const BODY_VERTEX_COLOR: Rgb = [1, 1, 1]
+
 /** Сетки манекена: голова, туловище, ноги и руки с закрытыми и скруглёнными концами. */
 export function bodyMeshes(body: BodyModel): MeshData[] {
-  const color = hexToRgb(MANNEQUIN_HEX)
+  const color = BODY_VERTEX_COLOR
   return Object.values(body.parts).map((part) =>
     loftMesh(
       part.sections.map((section) => toRing(section, color)),

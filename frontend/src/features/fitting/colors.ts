@@ -16,9 +16,6 @@ export const FIT_LABELS: Record<Fit, string> = {
   tight: 'тесно',
 }
 
-/** Цвет манекена: светлый нейтральный, без черт лица и кожи конкретного человека. */
-export const MANNEQUIN_HEX = '#e7e2dc'
-
 /** Переводит «#rrggbb» в доли 0..1. Неверная строка — ошибка, а не тихий чёрный цвет. */
 export function hexToRgb(hex: string): Rgb {
   const match = /^#([0-9a-f]{6})$/i.exec(hex)

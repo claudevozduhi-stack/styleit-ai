@@ -4,6 +4,8 @@ import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { FitPanel } from '../features/fitting/FitPanel'
+import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
+import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
 import type { ColorMode } from '../features/fitting/garment'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
@@ -40,6 +42,7 @@ export function FittingRoomPage() {
   const [product] = useState(() => findCapsuleProduct(productId))
   const [picked, setPicked] = useState<SizeOption | null>(null)
   const [colorMode, setColorMode] = useState<ColorMode>('fit')
+  const [finish, setFinish] = useMannequinFinish()
 
   const query = useQuery({
     queryKey: ['size', productId, measurements],
@@ -81,10 +84,16 @@ export function FittingRoomPage() {
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <div className="h-[420px] overflow-hidden rounded-lg bg-white shadow-sm md:h-[560px]">
+        <div className="relative h-[420px] overflow-hidden rounded-lg bg-white shadow-sm md:h-[560px]">
           <Suspense fallback={<p className="p-4">Загружаем 3D…</p>}>
-            <FittingScene measurements={measurements} garments={garments} colorMode={colorMode} />
+            <FittingScene
+              measurements={measurements}
+              garments={garments}
+              colorMode={colorMode}
+              finish={finish}
+            />
           </Suspense>
+          <MannequinFinishSwitch finish={finish} onChange={setFinish} />
         </div>
         <FitPanel
           options={recommendation.options}
