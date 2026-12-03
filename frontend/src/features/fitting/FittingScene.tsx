@@ -31,6 +31,7 @@ import { MANNEQUIN_FINISHES, type FinishLook, type MannequinFinish } from './man
 import { SEAM_PROGRAM_KEY, patchMannequinSeams } from './mannequinShader'
 import { STAND_BASE_THICKNESS_CM, standLayout } from './mannequinStand'
 import { MannequinStand } from './StandMesh'
+import { Cyclorama, StandStudio } from './StudioMeshes'
 import { REVERSE_PROGRAM_KEY, patchReverseSide } from './reverseShader'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
@@ -38,7 +39,10 @@ import { bodyMeshes, outfitSceneData, type GarmentSceneData } from './scene'
 
 /** Сантиметры модели → метры сцены. */
 const CM_TO_M = 0.01
-const BACKGROUND_HEX = '#f3f1ee'
+/** Цвет за пределами циклорамы — как верх её стены. */
+const BACKGROUND_HEX = '#f4f1ec'
+/** Циклорама чуть ниже плоскости теней, чтобы они не мерцали на ней (см). */
+const BACKDROP_DROP_CM = 0.1
 /** Высота точки обзора (доля роста) и расстояние камеры (м). */
 const CAMERA_TARGET_SHARE = 0.5
 const CAMERA_DISTANCE_M = 2.75
@@ -311,6 +315,10 @@ export default function FittingScene(props: FittingSceneProps) {
     [body, bareBody, garments, colorMode],
   )
   const stand = useMemo(() => standLayout(bareBody, body.heightCm), [bareBody, body.heightCm])
+  const casters = useMemo(
+    () => [...bodyData, ...garmentData.flatMap((data) => data.meshes)],
+    [bodyData, garmentData],
+  )
   const look = MANNEQUIN_FINISHES[finish]
   const heightM = body.heightCm * CM_TO_M
   // Точка обзора чуть ниже середины роста: в кадр входит и основание стойки.
@@ -324,12 +332,16 @@ export default function FittingScene(props: FittingSceneProps) {
       <color attach="background" args={[BACKGROUND_HEX]} />
       <StudioEnvironment />
       <StudioLights height={heightM} />
+      <group scale={CM_TO_M} position={[0, -BACKDROP_DROP_CM * CM_TO_M, 0]}>
+        <Cyclorama />
+      </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[1.5, 64]} />
         <shadowMaterial opacity={0.18} />
       </mesh>
       <group scale={CM_TO_M}>
         <MannequinStand layout={stand} />
+        <StandStudio stand={stand} casters={casters} />
       </group>
       <group scale={CM_TO_M} position={[0, STAND_BASE_THICKNESS_CM * CM_TO_M, 0]}>
         {bodyData.map((data, index) => (

@@ -10,6 +10,11 @@ const STAND_METAL = {
   metalness: 0.9,
   envMapIntensity: 2.4,
 } as const
+/**
+ * Основание отполировано сильнее штанги: в нём мягко отражается светлая студия, а стопы
+ * «стоят» на нём за счёт контактной тени (StudioMeshes.tsx).
+ */
+const BASE_POLISH = { ...STAND_METAL, color: '#d8dbdf', roughness: 0.22, metalness: 0.55 } as const
 /** Сегментов по окружности у основания и штанги. */
 const STAND_SEGMENTS = { base: 96, rod: 24 } as const
 
@@ -56,7 +61,7 @@ export function MannequinStand({ layout }: { layout: StandLayout }) {
   return (
     <group>
       <mesh geometry={base} position={layout.baseCenter} castShadow receiveShadow>
-        <meshStandardMaterial {...STAND_METAL} side={DoubleSide} />
+        <meshStandardMaterial {...BASE_POLISH} side={DoubleSide} />
       </mesh>
       <RodSegment from={layout.rodBottom} to={layout.rodElbow} />
       <RodSegment from={layout.rodElbow} to={layout.rodEnd} />
