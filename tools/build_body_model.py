@@ -30,7 +30,8 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
-from mannequin_shape import HandShares, mannequin_delta
+from mannequin_hand import HandShares
+from mannequin_shape import mannequin_delta
 
 # Зафиксированный коммит MakeHuman: данные не поменяются без явного обновления.
 MAKEHUMAN_COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
@@ -224,15 +225,21 @@ def bone_share(
 def hand_shares(
     weights: dict[str, list[list[float]]], body_vertices: list[int]
 ) -> list[HandShares]:
-    """Доли весов костей обеих кистей: запястье, пальцы 2–5, большой палец, средний палец."""
+    """Доли весов костей обеих кистей: запястье, ладонь, пальцы 2–5 (вместе и по одному),
+    большой палец, кончик и основание среднего пальца."""
     fingers = ("finger2", "finger3", "finger4", "finger5")
     return [
         HandShares(
             wrist=bone_share(weights, ("wrist",), side, body_vertices),
+            palm=bone_share(weights, ("metacarpal",), side, body_vertices),
             fingers=bone_share(weights, fingers, side, body_vertices),
             thumb=bone_share(weights, ("finger1",), side, body_vertices),
             middle_tip=bone_share(weights, ("finger3-3",), side, body_vertices),
             middle_base=bone_share(weights, ("finger3-1",), side, body_vertices),
+            each_finger=tuple(
+                bone_share(weights, (finger,), side, body_vertices)
+                for finger in fingers
+            ),
         )
         for side in (".L", ".R")
     ]
