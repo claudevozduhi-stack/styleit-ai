@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { Measurements } from '../../types/body'
-import { fitHuman } from './humanFit'
+import { chestPeak, fitHuman } from './humanFit'
 import { PART, jointPosition } from './humanModel'
 import { girthAt, trianglesOf } from './meshSlice'
 
@@ -61,6 +61,33 @@ describe('подгонка под мерки', () => {
       expect(girthAt(fitted.positions, hips, fitted.zoneY.hips)).toBeCloseTo(m.hipsCm, -0.3)
     })
   }
+})
+
+describe('уровень груди', () => {
+  it('берёт верхний выступ, даже если живот ниже выступает сильнее', () => {
+    // Профиль сверху вниз: грудь (12), провал под ней (11), живот (13).
+    const front: Record<number, number> = { 5: 10, 4: 12, 3: 11, 2: 11.5, 1: 13, 0: 12 }
+    expect(chestPeak([0, 1, 2, 3, 4, 5], (y) => front[y] as number)).toBe(4)
+  })
+
+  it('без провала берёт самую переднюю точку окна', () => {
+    expect(chestPeak([0, 1, 2, 3], (y) => [9, 10, 10.1, 10.2][y] as number)).toBe(3)
+    expect(chestPeak([0, 1, 2, 3], (y) => [12, 11.9, 11.8, 10][y] as number)).toBe(0)
+  })
+
+  it('у плотной подтянутой фигуры грудь на уровне груди, а не живота', () => {
+    const m: Measurements = {
+      ...female,
+      heightCm: 175,
+      weightKg: 80,
+      chestCm: 104,
+      waistCm: 86,
+      hipsCm: 110,
+    }
+    const fitted = fitHuman(model, m)
+    expect(fitted.zoneY.chest / m.heightCm).toBeGreaterThan(0.7)
+    expect(fitted.zoneY.waist).toBeLessThan(fitted.zoneY.chest - 0.05 * m.heightCm)
+  })
 })
 
 describe('поза манекена', () => {

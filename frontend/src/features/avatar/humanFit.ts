@@ -30,8 +30,7 @@ const ZONE_SIGMA_SHARE = 0.035
 type Zone = 'chest' | 'waist' | 'hips'
 
 /**
- * Как найти уровень зоны: грудь — по самой выступающей вперёд точке (вершина груди),
- * талия — по наименьшему обхвату в окне (доли роста), бёдра — по тазобедренным суставам.
+ * Как найти уровень зоны: грудь — по верхнему выступу вперёд (вершина груди), талия — по наименьшему обхвату в окне (доли роста), бёдра — по тазобедренным суставам.
  * Наибольший обхват для бёдер не годится: ноги MakeHuman расставлены, и оболочка сечения
  * обеих ног растёт до самой промежности.
  */
@@ -40,7 +39,7 @@ type ZoneSearch =
 
 const ZONE_SEARCH: Record<Zone, ZoneSearch> = {
   chest: { from: 0.66, to: 0.76, pick: 'front' },
-  waist: { from: 0.58, to: 0.67, pick: 'min' },
+  waist: { from: 0.58, to: 0.65, pick: 'min' },
   hips: { pick: 'joints', joints: ['l-upper-leg', 'r-upper-leg'] },
 }
 
@@ -105,6 +104,12 @@ function placeAndScale(model: HumanModel, positions: Float32Array, heightCm: num
 
 /** Сколько уровней проверять в окне поиска зоны. */
 const SEARCH_STEPS = 24
+/**
+ * Насколько сечение под вершиной груди должно уйти назад (см), чтобы выступ считался
+ * грудью. Живот у плотных и спортивных фигур может выступать вперёд сильнее груди, поэтому
+ * берётся первый такой выступ сверху, а не самая передняя точка всего окна.
+ */
+const CHEST_DIP_CM = 0.3
 
 /** Самая выступающая вперёд (наибольшая z) точка сечения или -Infinity, если сечения нет. */
 function frontAt(positions: Float32Array, set: TriangleSet, y: number): number {
@@ -129,17 +134,40 @@ function findZoneY(
       (jointPosition(model, positions, first)[1] + jointPosition(model, positions, second)[1]) / 2
     )
   }
-  // Для груди ищется наибольшая z, для талии — наименьший обхват (со знаком минус).
-  const score = (y: number) =>
-    search.pick === 'front' ? frontAt(positions, set, y) : -girthAt(positions, set, y) || -Infinity
-  let bestY = search.from * heightCm
+  const levels = Array.from(
+    { length: SEARCH_STEPS + 1 },
+    (_, step) => (search.from + ((search.to - search.from) * step) / SEARCH_STEPS) * heightCm,
+  )
+  if (search.pick === 'front') return chestPeak(levels, (y) => frontAt(positions, set, y))
+  // Для талии ищется наименьший обхват (со знаком минус — наибольшее значение).
+  const score = (y: number) => -girthAt(positions, set, y) || -Infinity
+  let bestY = levels[0] as number
   let best = -Infinity
-  for (let step = 0; step <= SEARCH_STEPS; step += 1) {
-    const y = (search.from + ((search.to - search.from) * step) / SEARCH_STEPS) * heightCm
+  for (const y of levels) {
     const value = score(y)
     if (value > best) {
       best = value
       bestY = y
+    }
+  }
+  return bestY
+}
+
+/**
+ * Вершина груди: уровни просматриваются сверху вниз, и берётся самая передняя точка до
+ * первого заметного провала под ней (CHEST_DIP_CM). Без провала — самая передняя в окне.
+ */
+export function chestPeak(levels: readonly number[], front: (y: number) => number): number {
+  let bestY = levels[levels.length - 1] as number
+  let best = -Infinity
+  for (let index = levels.length - 1; index >= 0; index -= 1) {
+    const y = levels[index] as number
+    const value = front(y)
+    if (value > best) {
+      best = value
+      bestY = y
+    } else if (value < best - CHEST_DIP_CM) {
+      break
     }
   }
   return bestY

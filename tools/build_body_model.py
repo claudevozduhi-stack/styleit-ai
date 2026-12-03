@@ -11,7 +11,7 @@
 - вершины и треугольники группы «body» (без глаз, зубов, ресниц и вспомогательной геометрии);
 - центры суставов (joint-*): по ним фронтенд находит уровни колена, локтя, плеча и т. д.;
 - морфы: пол (поровну из трёх этнических вариантов, чтобы тело не изображало конкретную
-  внешность), вес, обхваты груди, талии и бёдер, а также наш морф «витринный манекен»
+  внешность, с подтянутым спортивным тонусом мышц — MUSCLE_TONE), вес, обхваты груди, талии и бёдер, а также наш морф «витринный манекен»
   (tools/mannequin_shape.py): гладкая голова без черт лица, грудь без сосков, сомкнутые
   пальцы;
 - номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей.
@@ -54,6 +54,9 @@ DELTA_EPSILON_CM = 0.02
 ETHNICITIES = ("african", "asian", "caucasian")
 GENDERS = ("female", "male")
 MEASURES = ("bust", "waist", "hips")
+# Мышечный тонус всех тел: доля морфа «максимум мышц» MakeHuman поверх среднего тонуса.
+# Половина даёт подтянутую спортивную фигуру без культуристского рельефа.
+MUSCLE_TONE = 0.5
 
 # Части тела: номер в файле и признаки костей, которые к ней относятся.
 PART_IDS = {
@@ -151,6 +154,18 @@ def average_targets(targets: list[dict[int, Vec]]) -> dict[int, Vec]:
         for index, delta in target.items():
             for axis in range(3):
                 total[index][axis] += delta[axis] / len(targets)
+    return {index: (value[0], value[1], value[2]) for index, value in total.items()}
+
+
+def add_targets(
+    base: dict[int, Vec], extra: dict[int, Vec], share: float
+) -> dict[int, Vec]:
+    """Сумма морфов: base + share · extra."""
+    total: dict[int, list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
+    for target, weight in ((base, 1.0), (extra, share)):
+        for index, delta in target.items():
+            for axis in range(3):
+                total[index][axis] += delta[axis] * weight
     return {index: (value[0], value[1], value[2]) for index, value in total.items()}
 
 
@@ -297,7 +312,12 @@ def build_targets() -> dict[str, dict[int, Vec]]:
         ethnic = [
             load_target(f"macrodetails/{e}-{gender}-young.target") for e in ETHNICITIES
         ]
-        targets[f"{gender}"] = average_targets(ethnic)
+        # Тонус входит в морф пола: все фигуры подтянутые, а вес и обхваты из мерок
+        # накладываются поверх и подгоняются как раньше.
+        muscle = load_target(
+            f"macrodetails/universal-{gender}-young-maxmuscle-averageweight.target"
+        )
+        targets[f"{gender}"] = add_targets(average_targets(ethnic), muscle, MUSCLE_TONE)
         for weight in ("min", "max"):
             targets[f"{gender}-weight-{weight}"] = load_target(
                 f"macrodetails/universal-{gender}-young-averagemuscle-{weight}weight.target"
