@@ -36,7 +36,7 @@ material.sheenColor *= sideLight;
 `
 
 /** Вставляет код после включаемого фрагмента; без него шейдер three.js сменился — ошибка. */
-function insertAfter(source: string, include: string, code: string): string {
+export function insertAfter(source: string, include: string, code: string): string {
   if (!source.includes(include)) throw new Error(`В шейдере ткани нет ${include}`)
   return source.replace(include, `${include}\n${code}`)
 }
