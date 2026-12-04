@@ -91,6 +91,8 @@ export function edgeFacing(
   const indices: number[] = []
   for (let index = 0; index < rows.length - 1; index += 1) {
     for (let column = 0; column < columns - 1; column += 1) {
+      // Шлица открыта и изнутри: подгиб у подола в разрезе не строится.
+      if (edge === 'bottom' && mesh.slit?.column === column) continue
       const current = index * columns + column
       const next = current + columns
       // Обход выбирается так, чтобы лицевая сторона смотрела по нормали полосы (к телу).

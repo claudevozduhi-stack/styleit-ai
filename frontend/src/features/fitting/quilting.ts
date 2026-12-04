@@ -48,7 +48,7 @@ function ramp(value: number, width: number): number {
  * Путь по поверхности вдоль каждого столбца решётки от нижнего кольца, см: по нему
  * идут строчки, поэтому они повторяют провисание подола и изгиб рукава.
  */
-function columnPaths(mesh: MeshData): Float32Array {
+export function columnPaths(mesh: MeshData): Float32Array {
   const { rows, columns } = mesh.layout as NonNullable<MeshData['layout']>
   const paths = new Float32Array(rows * columns)
   for (let column = 0; column < columns; column += 1) {

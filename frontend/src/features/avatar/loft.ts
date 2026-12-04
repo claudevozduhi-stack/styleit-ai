@@ -58,6 +58,11 @@ export interface MeshData {
    * вершину. Нет — стыков на сетке нет (см. avatar/mannequinSeams.ts).
    */
   seams?: SeamAttributes
+  /**
+   * Разрез решётки (шлица): треугольники между столбцом column и следующим убраны в
+   * кольцах ниже rows. Нужен, чтобы подгиб изнутри тоже не закрывал разрез.
+   */
+  slit?: { column: number; rows: number }
 }
 
 /**

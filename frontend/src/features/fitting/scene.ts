@@ -13,6 +13,7 @@ import { garmentFacings } from './hemFacing'
 import { withCavity } from './inside'
 import { quiltFor, quiltMesh } from './quilting'
 import { wearDenim } from './denimWear'
+import { cutSkirt, skirtCutFor } from './skirtCut'
 
 /** Белые вершины: цвет отделки манекена задаёт материал сцены (см. mannequinFinish.ts). */
 const BODY_VERTEX_COLOR: Rgb = [1, 1, 1]
@@ -40,12 +41,18 @@ export function bodyMeshes(body: BodyModel): MeshData[] {
  */
 const LIMB_STEPS_PER_SPAN = 8
 
+/** Промежуточных колец у туловища юбки с воланами, плиссе или асимметрией. */
+const SKIRT_CUT_STEPS_PER_SPAN = 12
+
 /** Сетки вещи: каждая деталь — открытая «труба» из колец. */
-export function garmentMeshes(parts: GarmentPart[]): MeshData[] {
+export function garmentMeshes(
+  parts: GarmentPart[],
+  torsoStepsPerSpan = DEFAULT_LOFT.stepsPerSpan,
+): MeshData[] {
   return parts.map((part) =>
     loftMesh(part.rings, {
       ...DEFAULT_LOFT,
-      stepsPerSpan: part.kind === 'torso' ? DEFAULT_LOFT.stepsPerSpan : LIMB_STEPS_PER_SPAN,
+      stepsPerSpan: part.kind === 'torso' ? torsoStepsPerSpan : LIMB_STEPS_PER_SPAN,
       capBottom: part.capBottom,
       capTop: part.capTop,
       foldCount: part.foldCount,
@@ -85,12 +92,16 @@ export function garmentSceneData(
   const occluders = body ? bodyOccluders(body) : []
   const surface = under
   const quilt = quiltFor(title)
-  const cleared = garmentMeshes(parts).map((mesh, index) => {
+  const cut = body ? skirtCutFor(category, title) : null
+  // Воланам и асимметричному подолу нужны частые кольца у подола.
+  const torsoSteps = cut ? SKIRT_CUT_STEPS_PER_SPAN : DEFAULT_LOFT.stepsPerSpan
+  const cleared = garmentMeshes(parts, torsoSteps).map((mesh, index) => {
     const part = parts[index] as GarmentPart
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
     const fitted = surface ? clearBody(mesh, part.kind, surface) : mesh
-    // Стёжка только наружу: подушки не уходят в тело, следующий слой ложится поверх них.
-    return quilt ? quiltMesh(fitted, quilt) : fitted
+    // Стёжка и крой юбки только наружу: ткань не уходит в тело.
+    const quilted = quilt ? quiltMesh(fitted, quilt) : fitted
+    return cut && body && part.kind === 'torso' ? cutSkirt(quilted, cut, body.landmarks) : quilted
   })
   const shaded = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
   // «Варка» джинсов: светлее там, где деним трётся (нужны уровни тела).
