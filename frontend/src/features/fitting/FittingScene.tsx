@@ -26,9 +26,9 @@ import { Cyclorama, StandStudio } from './StudioMeshes'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
 import { bodyMeshes, outfitSceneData } from './scene'
+import { CM_TO_M } from './studio'
 
 /** Сантиметры модели → метры сцены. */
-const CM_TO_M = 0.01
 /** Цвет за пределами циклорамы — как верх её стены. */
 const BACKGROUND_HEX = '#f4f1ec'
 /** Циклорама чуть ниже плоскости теней, чтобы они не мерцали на ней (см). */

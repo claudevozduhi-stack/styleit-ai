@@ -6,6 +6,7 @@ import type { Category } from '../../types/catalog'
 import type { GarmentPart } from './garment'
 import { collarKindFor } from './collars'
 import { addJeansDetails } from './jeansDetails'
+import { kangarooPocket } from './pocket'
 import {
   curve,
   patternCanvas,
@@ -139,16 +140,9 @@ function addRib(buffer: TrimBuffer, mesh: MeshData, heightCm: number): void {
 function addHoodieFront(buffer: TrimBuffer, mesh: MeshData, hooded: boolean): void {
   if (!mesh.layout) return
   const bottom = patternCanvas(mesh, mesh.layout, 'bottom')
-  const pocket = (inset: number): PatternPoint[] => [
-    [-16 + inset, 7 + inset],
-    [16 - inset, 7 + inset],
-    [16 - inset, 13],
-    [12 - inset, 24 - inset],
-    [-12 + inset, 24 - inset],
-    [-16 + inset, 13],
-  ]
-  addLine(buffer, patternPath(bottom, bottom.front, pocket(0), true), SEAM_LINE)
-  addLine(buffer, patternPath(bottom, bottom.front, pocket(0.5), true), stitchLine(false))
+  // Объём кармана — в pocket.ts; здесь шов по контуру и отстрочка.
+  addLine(buffer, patternPath(bottom, bottom.front, kangarooPocket(0), true), SEAM_LINE)
+  addLine(buffer, patternPath(bottom, bottom.front, kangarooPocket(0.5), true), stitchLine(false))
   addRib(buffer, mesh, 6)
   if (!hooded) return
   const top = patternCanvas(mesh, mesh.layout, 'top')

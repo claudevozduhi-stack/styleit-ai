@@ -16,11 +16,11 @@ export const PATTERN_STEP_CM: Record<PatternKind, number> = {
   dots: 2,
   rib: 0.5,
   floral: 2.5,
+  openwork: 5,
 }
 
 /** Общие функции: полоса с мягким краем и затухание рисунка мельче пикселя. */
 const HELPERS = `
-varying vec2 vPatternCm;
 uniform vec3 patternInkA;
 uniform vec3 patternInkB;
 float patternFade(float coordinate, float step) {
@@ -47,12 +47,16 @@ float patternHash(vec2 cell) {
 /** Шаг рисунка как число GLSL. */
 const step = (kind: PatternKind) => PATTERN_STEP_CM[kind].toFixed(2)
 
-/** Код каждого рисунка: множитель paint цвета ткани. */
+/**
+ * Код каждого рисунка: множитель paint цвета ткани и доля patternInk, закрытая краской
+ * (у прозрачного тюля краска принта непрозрачна, см. finishShader.ts).
+ */
 const BODIES: Record<PatternKind, string> = {
   // Горизонтальные полосы 0,6 см.
   stripes: `
 float stripe = patternBand(vPatternCm.y, ${step('stripes')}, 0.6);
 paint = mix(vec3(1.0), patternInkA, stripe);
+patternInk = stripe;
 `,
   // Клетка: широкие тёмные полосы в обе стороны (на пересечении темнее) и тонкие
   // светлые нити посередине между ними, как у фланели.
@@ -66,6 +70,7 @@ float thread = max(
   patternBand(vPatternCm.y + halfStep, ${step('check')}, 0.25)
 );
 paint = mix(paint, patternInkB, thread * 0.45);
+patternInk = max(acrossBand, alongBand);
 `,
   // Горошек 0,8 см, ряды сдвинуты на полшага (шахматный порядок).
   dots: `
@@ -73,7 +78,8 @@ float cellStep = ${step('dots')};
 float row = floor(vPatternCm.y / cellStep);
 vec2 cellPoint = vec2(vPatternCm.x + mod(row, 2.0) * cellStep * 0.5, vPatternCm.y);
 vec2 offset = mod(cellPoint, cellStep) - cellStep * 0.5;
-paint = mix(vec3(1.0), patternInkA, patternDisc(offset, 0.4, cellStep));
+patternInk = patternDisc(offset, 0.4, cellStep);
+paint = mix(vec3(1.0), patternInkA, patternInk);
 `,
   // Рубчик: продольные рёбрышки трикотажа, впадины между ними чуть темнее.
   rib: `
@@ -99,7 +105,47 @@ float flower = (1.0 - smoothstep(radius - soft, radius + soft, length(petal)));
 float middle = (1.0 - smoothstep(0.16 - soft, 0.16 + soft, length(petal)));
 paint = mix(vec3(1.0), patternInkA, mix(0.12, flower, fade));
 paint = mix(paint, patternInkB, middle * fade);
+patternInk = mix(0.12, flower, fade);
 `,
+  // Ажурная вязка: ромбы из сквозных дырочек-«глазков» (по 8 на сторонах ромба и один
+  // крупнее в центре), вокруг каждой — валик стянутых петель чуть темнее. Дырочка — это
+  // прозрачность (alpha), её сглаживает alphaToCoverage материала; издалека, где дырочки
+  // мельче пикселя, ткань просто чуть просвечивает на их долю площади.
+  openwork: `
+float cellStep = ${step('openwork')};
+float halfCell = cellStep * 0.5;
+vec2 local = mod(vPatternCm, cellStep) - halfCell;
+// Ближайший глазок на стороне ромба |x| + |y| = halfCell: шаг по x — четверть ячейки.
+float snappedX = clamp(floor(local.x / (cellStep * 0.25) + 0.5) * cellStep * 0.25, -halfCell, halfCell);
+vec2 side = vec2(snappedX, (local.y < 0.0 ? -1.0 : 1.0) * (halfCell - abs(snappedX)));
+float soft = fwidth(vPatternCm.x) * 0.75 + 1e-4;
+float fade = patternFade(vPatternCm.x, cellStep * 0.25);
+float sideHole = length((local - side) / vec2(0.26, 0.32));
+float centerHole = length(local / vec2(0.38, 0.46));
+float eyelet = min(sideHole, centerHole);
+float hole = 1.0 - smoothstep(1.0 - soft / 0.26, 1.0 + soft / 0.26, eyelet);
+float rim = 1.0 - smoothstep(1.0, 1.8, eyelet);
+paint = vec3(1.0 - 0.35 * rim * fade);
+diffuseColor.a *= 1.0 - mix(0.1, hole, fade);
+`,
+}
+
+/**
+ * Объявляет развёртку ткани в сантиметрах (vPatternCm) в обоих шейдерах, один раз: она
+ * нужна и рисунку, и отделке ткани (finishShader.ts).
+ */
+export function addFabricCoordinates(shader: PatchableShader): void {
+  if (shader.vertexShader.includes('vPatternCm')) return
+  shader.vertexShader = insertAfter(
+    insertAfter(shader.vertexShader, '#include <common>', 'varying vec2 vPatternCm;'),
+    '#include <begin_vertex>',
+    `vPatternCm = uv * ${TEXTURE_UNIT_CM.toFixed(1)};`,
+  )
+  shader.fragmentShader = insertAfter(
+    shader.fragmentShader,
+    '#include <common>',
+    'varying vec2 vPatternCm;',
+  )
 }
 
 /** Ключ программы шейдера для рисунка: код у каждого вида свой. */
@@ -115,14 +161,11 @@ export function patternProgramKey(pattern: FabricPattern | null): string {
 export function patchFabricPattern(shader: PatchableShader, pattern: FabricPattern): void {
   shader.uniforms.patternInkA = { value: [...pattern.inkA] }
   shader.uniforms.patternInkB = { value: [...pattern.inkB] }
-  shader.vertexShader = insertAfter(
-    insertAfter(shader.vertexShader, '#include <common>', 'varying vec2 vPatternCm;'),
-    '#include <begin_vertex>',
-    `vPatternCm = uv * ${TEXTURE_UNIT_CM.toFixed(1)};`,
-  )
+  addFabricCoordinates(shader)
+  // patternInk объявлена вне блока: её читает код прозрачности ткани, который идёт следом.
   shader.fragmentShader = insertAfter(
-    insertAfter(shader.fragmentShader, '#include <common>', HELPERS),
+    insertAfter(shader.fragmentShader, 'varying vec2 vPatternCm;', HELPERS),
     '#include <color_fragment>',
-    `{\nvec3 paint = vec3(1.0);\n${BODIES[pattern.kind]}\ndiffuseColor.rgb *= paint;\n}`,
+    `float patternInk = 0.0;\n{\nvec3 paint = vec3(1.0);\n${BODIES[pattern.kind]}\ndiffuseColor.rgb *= paint;\n}`,
   )
 }

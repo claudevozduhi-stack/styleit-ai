@@ -5,6 +5,9 @@
 
 type Vec3 = readonly [number, number, number]
 
+/** Масштаб сцены: сетки заданы в сантиметрах, сцена three.js — в метрах. */
+export const CM_TO_M = 0.01
+
 /** Размеры циклорамы (см): радиус ровного пола, радиус скругления, высота стены. */
 export const CYCLORAMA = { floorRadius: 480, coveRadius: 160, wallHeight: 700 } as const
 /** Шагов дуги скругления: переход пола в стену без видимых граней. */

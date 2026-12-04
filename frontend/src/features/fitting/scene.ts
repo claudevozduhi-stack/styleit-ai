@@ -14,6 +14,9 @@ import { withCavity } from './inside'
 import { quiltFor, quiltMesh } from './quilting'
 import { wearDenim } from './denimWear'
 import { cutSkirt, skirtCutFor } from './skirtCut'
+import { puffPocket } from './pocket'
+import { liningMesh } from './lining'
+import { finishFor } from './fabricFinish'
 
 /** Белые вершины: цвет отделки манекена задаёт материал сцены (см. mannequinFinish.ts). */
 const BODY_VERTEX_COLOR: Rgb = [1, 1, 1]
@@ -41,18 +44,41 @@ export function bodyMeshes(body: BodyModel): MeshData[] {
  */
 const LIMB_STEPS_PER_SPAN = 8
 
-/** Промежуточных колец у туловища юбки с воланами, плиссе или асимметрией. */
-const SKIRT_CUT_STEPS_PER_SPAN = 12
+/** Частота сетки туловищной детали: кольца на пролёт и вершины по окружности. */
+export interface TorsoDetail {
+  stepsPerSpan: number
+  radialSegments: number
+}
+
+/** Обычная сетка туловища. */
+const PLAIN_TORSO: TorsoDetail = {
+  stepsPerSpan: DEFAULT_LOFT.stepsPerSpan,
+  radialSegments: DEFAULT_LOFT.radialSegments,
+}
+
+/**
+ * Сетка туловища юбки с воланами, плиссе, асимметрией или сборками: частые кольца у
+ * подола, а по окружности вдвое больше вершин — мелкие складки сборок иначе ложатся на
+ * сетку ступеньками.
+ */
+const SKIRT_CUT_TORSO: TorsoDetail = {
+  stepsPerSpan: 12,
+  radialSegments: DEFAULT_LOFT.radialSegments * 2,
+}
+
+/** Сетка туловища худи: края кармана ровные, а колец немного больше обычного. */
+const POCKET_TORSO: TorsoDetail = {
+  stepsPerSpan: 6,
+  radialSegments: DEFAULT_LOFT.radialSegments * 2,
+}
 
 /** Сетки вещи: каждая деталь — открытая «труба» из колец. */
-export function garmentMeshes(
-  parts: GarmentPart[],
-  torsoStepsPerSpan = DEFAULT_LOFT.stepsPerSpan,
-): MeshData[] {
+export function garmentMeshes(parts: GarmentPart[], torso: TorsoDetail = PLAIN_TORSO): MeshData[] {
   return parts.map((part) =>
     loftMesh(part.rings, {
       ...DEFAULT_LOFT,
-      stepsPerSpan: part.kind === 'torso' ? torsoStepsPerSpan : LIMB_STEPS_PER_SPAN,
+      stepsPerSpan: part.kind === 'torso' ? torso.stepsPerSpan : LIMB_STEPS_PER_SPAN,
+      radialSegments: part.kind === 'torso' ? torso.radialSegments : DEFAULT_LOFT.radialSegments,
       capBottom: part.capBottom,
       capTop: part.capTop,
       foldCount: part.foldCount,
@@ -74,6 +100,8 @@ export interface GarmentSceneData {
   collars: MeshData[]
   /** Подгибы изнутри у подола, манжет, низа штанин, горловины и пояса (та же ткань). */
   facings: MeshData[]
+  /** Непрозрачная подкладка под прозрачной тканью (тюль), без рисунка. */
+  linings: MeshData[]
 }
 
 /**
@@ -93,15 +121,20 @@ export function garmentSceneData(
   const surface = under
   const quilt = quiltFor(title)
   const cut = body ? skirtCutFor(category, title) : null
-  // Воланам и асимметричному подолу нужны частые кольца у подола.
-  const torsoSteps = cut ? SKIRT_CUT_STEPS_PER_SPAN : DEFAULT_LOFT.stepsPerSpan
-  const cleared = garmentMeshes(parts, torsoSteps).map((mesh, index) => {
+  // Карман-кенгуру рисуется у всех худи (см. topDetails.ts).
+  const pocket = category === 'hoodie'
+  const cleared = garmentMeshes(
+    parts,
+    pocket ? POCKET_TORSO : cut ? SKIRT_CUT_TORSO : PLAIN_TORSO,
+  ).map((mesh, index) => {
     const part = parts[index] as GarmentPart
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
     const fitted = surface ? clearBody(mesh, part.kind, surface) : mesh
-    // Стёжка и крой юбки только наружу: ткань не уходит в тело.
+    // Стёжка, крой юбки и карман только наружу: ткань не уходит в тело.
     const quilted = quilt ? quiltMesh(fitted, quilt) : fitted
-    return cut && body && part.kind === 'torso' ? cutSkirt(quilted, cut, body.landmarks) : quilted
+    if (part.kind !== 'torso') return quilted
+    if (pocket) return puffPocket(quilted)
+    return cut && body ? cutSkirt(quilted, cut, body.landmarks) : quilted
   })
   const shaded = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
   // «Варка» джинсов: светлее там, где деним трётся (нужны уровни тела).
@@ -120,7 +153,17 @@ export function garmentSceneData(
     trims: garmentTrims(parts, meshes, fabric, BOTTOM_WEAR.has(category), extras),
     collars: collars.map((mesh) => withCavity(mesh, true)),
     facings: garmentFacings(meshes, parts),
+    linings: finishFor(title).sheerOpacity === null ? [] : garmentLinings(meshes, parts),
   }
+}
+
+/** Подкладки туловищных деталей юбки или платья. */
+function garmentLinings(meshes: MeshData[], parts: GarmentPart[]): MeshData[] {
+  return meshes.flatMap((mesh, index) => {
+    if ((parts[index] as GarmentPart).kind !== 'torso') return []
+    const lining = liningMesh(mesh)
+    return lining ? [lining] : []
+  })
 }
 
 /** Вещь образа для сцены: её детали после наслоения, категория и название товара. */
