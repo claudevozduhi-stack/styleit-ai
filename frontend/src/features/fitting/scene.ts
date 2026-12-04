@@ -11,6 +11,8 @@ import { garmentExtrasFor } from './topDetails'
 import { collarKindFor, collarMeshes } from './collars'
 import { garmentFacings } from './hemFacing'
 import { withCavity } from './inside'
+import { quiltFor, quiltMesh } from './quilting'
+import { wearDenim } from './denimWear'
 
 /** Белые вершины: цвет отделки манекена задаёт материал сцены (см. mannequinFinish.ts). */
 const BODY_VERTEX_COLOR: Rgb = [1, 1, 1]
@@ -82,12 +84,18 @@ export function garmentSceneData(
 ): GarmentSceneData {
   const occluders = body ? bodyOccluders(body) : []
   const surface = under
+  const quilt = quiltFor(title)
   const cleared = garmentMeshes(parts).map((mesh, index) => {
     const part = parts[index] as GarmentPart
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
-    return surface ? clearBody(mesh, part.kind, surface) : mesh
+    const fitted = surface ? clearBody(mesh, part.kind, surface) : mesh
+    // Стёжка только наружу: подушки не уходят в тело, следующий слой ложится поверх них.
+    return quilt ? quiltMesh(fitted, quilt) : fitted
   })
-  const meshes = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
+  const shaded = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
+  // «Варка» джинсов: светлее там, где деним трётся (нужны уровни тела).
+  const meshes =
+    category === 'jeans' && body ? shaded.map((mesh) => wearDenim(mesh, body.landmarks)) : shaded
   const fabric = fabricFor(category, title)
   const extras = garmentExtrasFor(category, title)
   // Воротник ложится на ткань туловища; затенение дна складок у открытой полосы не нужно.
