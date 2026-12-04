@@ -4,15 +4,10 @@
 import { Canvas, useThree } from '@react-three/fiber'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import {
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
-  PMREMGenerator,
-  Vector2,
-  type Texture,
-} from 'three'
+import { PMREMGenerator } from 'three'
+import { GarmentGroup } from './GarmentMeshes'
 import { shadeOutfitUnderHems } from './hemShadow'
+import { useGeometry } from './useGeometry'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Measurements } from '../../types/body'
@@ -23,19 +18,14 @@ import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
-import { srgbToLinear } from './colors'
-import { FABRIC_LOOK, fabricFor, roughnessFactor, type FabricKind } from './fabric'
-import { useFabricBump, useFabricMaps, type FabricMaps } from './fabricMaps'
-import { REVERSE_LOOK } from './inside'
 import { MANNEQUIN_FINISHES, type FinishLook, type MannequinFinish } from './mannequinFinish'
 import { SEAM_PROGRAM_KEY, patchMannequinSeams } from './mannequinShader'
 import { STAND_BASE_THICKNESS_CM, standLayout } from './mannequinStand'
 import { MannequinStand } from './StandMesh'
 import { Cyclorama, StandStudio } from './StudioMeshes'
-import { REVERSE_PROGRAM_KEY, patchReverseSide } from './reverseShader'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
-import { bodyMeshes, outfitSceneData, type GarmentSceneData } from './scene'
+import { bodyMeshes, outfitSceneData } from './scene'
 
 /** Сантиметры модели → метры сцены. */
 const CM_TO_M = 0.01
@@ -58,35 +48,6 @@ export interface FittingSceneProps {
 
 /** Белые вершины тела: цвет отделки задаёт материал, вершины несут только затенение. */
 const BODY_VERTEX_COLOR = [1, 1, 1] as const
-
-/** Геометрия из готовых массивов; освобождается при смене данных. */
-function useGeometry(data: MeshData): BufferGeometry {
-  const geometry = useMemo(() => {
-    const result = new BufferGeometry()
-    result.setAttribute('position', new BufferAttribute(data.positions, 3))
-    result.setAttribute('normal', new BufferAttribute(data.normals, 3))
-    // Цвета вершин заданы в sRGB, а свет считается в линейном пространстве.
-    result.setAttribute('color', new BufferAttribute(data.colors.map(srgbToLinear), 3))
-    result.setAttribute('uv', new BufferAttribute(data.uvs, 2))
-    // Доля света лицевой и обратной стороны (изнанка); у тела и швов — полный свет.
-    const cavity = data.cavity ?? new Float32Array((data.positions.length / 3) * 2).fill(1)
-    result.setAttribute('cavity', new BufferAttribute(cavity, 2))
-    // Стыки манекена: у вещей и процедурного тела их нет — маски нулевые.
-    const count = data.positions.length / 3
-    result.setAttribute(
-      'seamDistance',
-      new BufferAttribute(data.seams?.distances ?? new Float32Array(count * 3), 3),
-    )
-    result.setAttribute(
-      'seamMask',
-      new BufferAttribute(data.seams?.masks ?? new Float32Array(count * 3), 3),
-    )
-    result.setIndex(new BufferAttribute(data.indices, 1))
-    return result
-  }, [data])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  return geometry
-}
 
 /**
  * Манекен из окрашенного стеклопластика, как в витрине: основа с тонким лаковым слоем и
@@ -111,84 +72,6 @@ function BodyMesh({ data, look }: { data: MeshData; look: FinishLook }) {
         envMapIntensity={look.envMapIntensity}
       />
     </mesh>
-  )
-}
-
-/** Свойства ткани, общие для деталей одной вещи: карты-сканы или процедурный рельеф. */
-interface FabricSurface {
-  kind: FabricKind
-  maps: FabricMaps | null
-  bump: Texture
-}
-
-/**
- * Ткань: отблеск ворса (sheen), у кожи — лаковый слой. Рельеф и матовость берутся из
- * карт-сканов; пока их нет — процедурный рельеф и ровная шероховатость. Обратная сторона
- * рисуется изнанкой этой ткани, внутри вещи свет приглушён (см. reverseShader.ts).
- */
-function GarmentMesh({ data, surface }: { data: MeshData; surface: FabricSurface }) {
-  const geometry = useGeometry(data)
-  const look = FABRIC_LOOK[surface.kind]
-  const { maps } = surface
-  const normalScale = useMemo(
-    () => new Vector2(look.normalStrength, look.normalStrength),
-    [look.normalStrength],
-  )
-  return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshPhysicalMaterial
-        // Новый материал при смене ткани или набора карт: шейдеру нужно пересобраться.
-        key={`${surface.kind}-${maps ? 'scanned' : 'procedural'}`}
-        onBeforeCompile={(shader) => patchReverseSide(shader, REVERSE_LOOK[surface.kind])}
-        customProgramCacheKey={() => REVERSE_PROGRAM_KEY}
-        vertexColors
-        side={DoubleSide}
-        roughness={maps ? roughnessFactor(look) : look.roughness}
-        roughnessMap={maps?.rough ?? null}
-        normalMap={maps?.normal ?? null}
-        normalScale={normalScale}
-        bumpMap={maps ? null : surface.bump}
-        bumpScale={look.bumpScale}
-        sheen={look.sheen}
-        sheenRoughness={look.sheenRoughness}
-        sheenColor="#ffffff"
-        clearcoat={look.clearcoat}
-        clearcoatRoughness={look.clearcoatRoughness}
-      />
-    </mesh>
-  )
-}
-
-/** Швы и строчка: матовые нитки, чуть «впереди» ткани по глубине, чтобы не мерцать. */
-function TrimMesh({ data }: { data: MeshData }) {
-  const geometry = useGeometry(data)
-  return (
-    <mesh geometry={geometry}>
-      <meshStandardMaterial
-        vertexColors
-        side={DoubleSide}
-        roughness={0.85}
-        polygonOffset
-        polygonOffsetFactor={-2}
-        polygonOffsetUnits={-2}
-      />
-    </mesh>
-  )
-}
-
-/** Все детали одной вещи с тканью по её названию или категории, плюс швы и строчка. */
-function GarmentGroup({ data, garment }: { data: GarmentSceneData; garment: SceneGarment }) {
-  const kind = fabricFor(garment.category, garment.title)
-  const maps = useFabricMaps(kind)
-  const bump = useFabricBump(kind)
-  const surface = useMemo(() => ({ kind, maps, bump }), [kind, maps, bump])
-  return (
-    <>
-      {[...data.meshes, ...data.collars, ...data.facings].map((mesh, index) => (
-        <GarmentMesh key={index} data={mesh} surface={surface} />
-      ))}
-      {data.trims.indices.length > 0 && <TrimMesh data={data.trims} />}
-    </>
   )
 }
 
@@ -352,6 +235,7 @@ export default function FittingScene(props: FittingSceneProps) {
             key={`garment-${index}`}
             data={data}
             garment={garments[index] as SceneGarment}
+            colorMode={colorMode}
           />
         ))}
       </group>
