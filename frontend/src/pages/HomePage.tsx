@@ -1,6 +1,7 @@
 // Стартовая страница: полноэкранный hero, шаги сервиса и обещание приватности.
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ClothesRack } from '../components/ClothesRack'
 
 /** Шаги сценария по порядку; каждый ведёт на существующую страницу. */
 const STEPS = [
@@ -25,50 +26,11 @@ const STEPS = [
   },
 ] as const
 
-/**
- * Полосы «тканей» в hero: цвет плюс фактура Poly Haven (CC0) из public/textures.
- * Фото людей и магазинов не используем — у них нет свободной лицензии.
- */
-const FABRICS = [
-  { color: '#1c1c1c', texture: 'knit', height: 'h-[78%]' },
-  { color: '#8a8378', texture: 'wool', height: 'h-[92%]' },
-  { color: '#e9e5dc', texture: 'woven', height: 'h-[70%]' },
-  { color: '#3d4450', texture: 'denim', height: 'h-[86%]' },
-] as const
-
-/** Полотна ткани на штанге, как вещи на вешалке; при наведении полотно приподнимается. */
-function FabricComposition() {
-  return (
-    <div aria-hidden className="relative flex h-full items-start gap-3 pt-6 sm:gap-4">
-      <span className="absolute inset-x-[-4%] top-0 h-[3px] rounded-full bg-white/25" />
-      {FABRICS.map((fabric, index) => (
-        <div
-          key={fabric.texture}
-          className={`animate-rise relative flex-1 overflow-hidden rounded-md ${fabric.height} transition-transform duration-700 ease-(--ease-soft) hover:-translate-y-1.5 hover:rotate-[0.6deg]`}
-          style={{ backgroundColor: fabric.color, animationDelay: `${200 + index * 120}ms` }}
-        >
-          <span className="absolute top-0 left-1/2 h-3 w-px -translate-x-1/2 bg-white/40" />
-          <div
-            className="absolute inset-0 opacity-60 mix-blend-soft-light"
-            style={{
-              backgroundImage: `url(/textures/fabric-${fabric.texture}-rough.jpg)`,
-              backgroundSize: '140px',
-              filter: 'contrast(16) grayscale(1)',
-            }}
-          />
-          <div className="absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-black/20 to-transparent" />
-          <div className="absolute inset-y-0 right-0 w-1/4 bg-gradient-to-l from-black/25 to-transparent" />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /** Первый экран: крупный заголовок, короткий текст и переход к началу сценария. */
 function Hero() {
   return (
     <section className="relative overflow-hidden bg-ink text-white">
-      <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-7xl gap-12 px-5 py-14 md:grid-cols-[1.15fr_1fr] md:items-center md:px-8 md:py-20">
+      <div className="mx-auto grid min-h-[calc(100svh-4rem)] max-w-7xl gap-12 px-5 py-14 md:grid-cols-[1.05fr_1fr] md:items-center md:px-8 md:py-20">
         <div className="animate-rise space-y-8">
           <p className="text-[11px] tracking-[0.3em] text-white/50 uppercase">
             ИИ-стилист · 3D-примерка
@@ -99,8 +61,8 @@ function Hero() {
             </Link>
           </div>
         </div>
-        <div className="h-[300px] sm:h-[420px] md:h-[560px]">
-          <FabricComposition />
+        <div className="h-[420px] sm:h-[520px] md:h-[600px]">
+          <ClothesRack />
         </div>
       </div>
     </section>
