@@ -1,6 +1,6 @@
 // Общий каркас страниц: шапка с навигацией, мобильное меню, область контента и подвал.
-import { Menu, Ruler, ShoppingBag, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Menu, Palette, Ruler, ShoppingBag, X } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
 const NAV_ITEMS = [
@@ -10,6 +10,10 @@ const NAV_ITEMS = [
   { to: '/capsule', label: 'Капсула' },
   { to: '/privacy', label: 'Приватность' },
 ] as const
+
+/** Адрес страницы цветотипа: в шапке у неё своя кнопка, поэтому в списке меню её нет. */
+const COLOR_TYPE_PATH = '/color-type'
+const MENU_ITEMS = NAV_ITEMS.filter((item) => item.to !== COLOR_TYPE_PATH)
 
 /** Класс пункта меню: активный — чёрный с тонкой линией снизу, остальные — серые. */
 function navClass({ isActive }: { isActive: boolean }) {
@@ -35,13 +39,57 @@ function QuickIcons() {
     'grid h-10 w-10 place-items-center rounded-md text-ink transition-colors hover:bg-mist'
   return (
     <div className="flex items-center gap-1">
-      <Link to="/measurements" aria-label="Мои мерки" title="Мои мерки" className={iconLink}>
+      {/* На узком телефоне иконку мерок прячем: место занимает кнопка «Цветотип», а мерки есть в меню. */}
+      <Link
+        to="/measurements"
+        aria-label="Мои мерки"
+        title="Мои мерки"
+        className={`${iconLink} max-[400px]:hidden`}
+      >
         <Ruler className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden />
       </Link>
       <Link to="/capsule" aria-label="Моя капсула" title="Моя капсула" className={iconLink}>
         <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden />
       </Link>
     </div>
+  )
+}
+
+/**
+ * Кнопка «Цветотип» в шапке: чёрная «таблетка» с иконкой палитры и тремя кружками-оттенками,
+ * которые раскрываются веером при наведении. На странице цветотипа кнопка светлая с рамкой —
+ * так видно, где вы сейчас.
+ */
+function ColorTypeButton() {
+  return (
+    <NavLink
+      to={COLOR_TYPE_PATH}
+      className={({ isActive }) =>
+        `group inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium tracking-wide whitespace-nowrap transition duration-300 ease-(--ease-soft) active:scale-[0.97] sm:px-4 ${
+          isActive
+            ? 'border-ink bg-white text-ink'
+            : 'border-ink bg-ink text-white hover:bg-graphite hover:shadow-[0_6px_20px_-8px_rgba(0,0,0,0.45)]'
+        }`
+      }
+    >
+      <Palette className="h-4 w-4" strokeWidth={1.7} aria-hidden />
+      Цветотип
+      <span aria-hidden className="hidden items-center sm:flex">
+        {['#e3b99a', '#8a6a3a', '#4a6b8a'].map((hex, index) => (
+          <span
+            key={hex}
+            className="h-2.5 w-2.5 rounded-full ring-[1.5px] ring-white/90 transition-transform duration-300 ease-(--ease-soft) group-hover:translate-x-(--spread)"
+            style={
+              {
+                backgroundColor: hex,
+                marginLeft: index === 0 ? 0 : -4,
+                '--spread': `${index * 2}px`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </span>
+    </NavLink>
   )
 }
 
@@ -56,7 +104,7 @@ function Header() {
       >
         <Wordmark />
         <ul className="hidden items-center gap-8 md:flex">
-          {NAV_ITEMS.map((item) => (
+          {MENU_ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink to={item.to} className={navClass}>
                 {item.label}
@@ -64,7 +112,8 @@ function Header() {
             </li>
           ))}
         </ul>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <ColorTypeButton />
           <QuickIcons />
           <button
             type="button"
@@ -87,7 +136,7 @@ function Header() {
           id="mobile-menu"
           className="animate-rise border-t border-line bg-white px-5 pt-2 pb-6 md:hidden"
         >
-          {NAV_ITEMS.map((item) => (
+          {MENU_ITEMS.map((item) => (
             <li key={item.to} className="border-b border-line last:border-b-0">
               <NavLink
                 to={item.to}
