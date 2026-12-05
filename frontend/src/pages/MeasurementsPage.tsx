@@ -2,8 +2,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ColorTypePanel } from '../components/ColorTypePanel'
-import { loadColorType, loadMeasurements, saveMeasurements } from '../storage/localStore'
+import { loadMeasurements, saveMeasurements } from '../storage/localStore'
 import {
   FIELDS,
   toFormValues,
@@ -27,11 +26,13 @@ function isPresetKey(key: NumericKey): key is PresetKey {
   return (PRESET_KEYS as readonly NumericKey[]).includes(key)
 }
 
+/** Адрес следующего шага после мерок. */
+const COLOR_TYPE_PATH = '/color-type'
+
 /** Страница ввода мерок. */
 export function MeasurementsPage() {
   const navigate = useNavigate()
   const saved = loadMeasurements()
-  const colorType = loadColorType()
   const [gender, setGender] = useState<BodyGender>(saved?.gender ?? 'female')
   const [values, setValues] = useState<FormValues>(() => toFormValues(saved))
   const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({})
@@ -82,8 +83,9 @@ export function MeasurementsPage() {
   }
 
   /** «Дальше»: сохраняет мерки и открывает следующий шаг; при ошибках остаётся на месте. */
+  /** Следующий шаг — цветотип, отдельной страницей (порядок: мерки → цветотип → стиль). */
   function handleNext() {
-    if (saveForm()) navigate('/style')
+    if (saveForm()) navigate(COLOR_TYPE_PATH)
   }
 
   return (
@@ -131,12 +133,12 @@ export function MeasurementsPage() {
             <button
               type="button"
               onClick={handleNext}
-              aria-label="Дальше: стиль"
+              aria-label="Дальше: цветотип"
               className="btn-outline group px-4 sm:px-7"
             >
               {/* На телефоне подпись короче, чтобы влезть в строку; полное название — в aria-label. */}
               <span className="whitespace-nowrap">
-                Дальше<span className="max-sm:hidden">: стиль</span>
+                Дальше<span className="max-sm:hidden">: цветотип</span>
               </span>
               <ArrowRight
                 className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
@@ -147,19 +149,12 @@ export function MeasurementsPage() {
           {status && (
             <p role="status" className="text-sm">
               {status}{' '}
-              <Link to="/style" className="link-underline">
-                Дальше: стиль и бюджет
+              <Link to={COLOR_TYPE_PATH} className="link-underline">
+                Дальше: цветотип
               </Link>
             </p>
           )}
         </div>
-        {/* Цветотип нужен со следующего шага: предлагаем его сразу после мерок, если его нет. */}
-        {status && !colorType && (
-          <ColorTypePanel
-            colorType={null}
-            reason="Это займёт минуту, без фото. ИИ подберёт капсулу в цветах, которые вам идут."
-          />
-        )}
       </form>
     </section>
   )

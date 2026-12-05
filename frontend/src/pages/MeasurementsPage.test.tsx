@@ -58,28 +58,42 @@ describe('MeasurementsPage: кнопка «Дальше»', () => {
       <MemoryRouter initialEntries={['/measurements']}>
         <Routes>
           <Route path="/measurements" element={<MeasurementsPage />} />
-          <Route path="/style" element={<p>Шаг «Стиль»</p>} />
+          <Route path="/color-type" element={<p>Шаг «Цветотип»</p>} />
         </Routes>
       </MemoryRouter>,
     )
   }
 
-  it('сохраняет верные мерки и открывает шаг «Стиль»', () => {
+  it('сохраняет верные мерки и открывает шаг «Цветотип»', () => {
     renderWithNextStep()
     fireEvent.click(screen.getByRole('button', { name: /^M RU/ }))
     fireEvent.change(field('Рост'), { target: { value: '168' } })
     fireEvent.change(field('Вес'), { target: { value: '60' } })
-    fireEvent.click(screen.getByRole('button', { name: /Дальше: стиль/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Дальше: цветотип/ }))
 
-    expect(screen.getByText('Шаг «Стиль»')).toBeInTheDocument()
+    expect(screen.getByText('Шаг «Цветотип»')).toBeInTheDocument()
     expect(loadMeasurements()?.heightCm).toBe(168)
+  })
+
+  it('ссылка после сохранения тоже ведёт на цветотип, без встроенной панели', () => {
+    renderWithNextStep()
+    fireEvent.click(screen.getByRole('button', { name: /^M RU/ }))
+    fireEvent.change(field('Рост'), { target: { value: '170' } })
+    fireEvent.change(field('Вес'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+    expect(screen.getByRole('link', { name: 'Дальше: цветотип' })).toHaveAttribute(
+      'href',
+      '/color-type',
+    )
+    expect(screen.queryByRole('complementary', { name: 'Цветотип' })).toBeNull()
   })
 
   it('при ошибках остаётся на мерках и ничего не сохраняет', () => {
     renderWithNextStep()
-    fireEvent.click(screen.getByRole('button', { name: /Дальше: стиль/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Дальше: цветотип/ }))
 
-    expect(screen.queryByText('Шаг «Стиль»')).toBeNull()
+    expect(screen.queryByText('Шаг «Цветотип»')).toBeNull()
     expect(screen.getByRole('button', { name: 'Сохранить' })).toBeInTheDocument()
     expect(loadMeasurements()).toBeNull()
   })

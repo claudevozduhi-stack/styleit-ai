@@ -47,13 +47,31 @@ describe('Layout', () => {
     )
   })
 
-  it('цветотипа нет ни в шапке, ни в меню: он появляется панелью на шагах', () => {
+  it('«Цветотип» — отдельная кнопка в шапке на любой ширине', () => {
     renderLayout()
     const nav = screen.getByRole('navigation', { name: 'Основное меню' })
-    expect(within(nav).queryByRole('link', { name: /Цветотип/ })).toBeNull()
+    const buttons = within(nav).getAllByRole('link', { name: 'Цветотип' })
+    // На широком экране кнопка заменяет пункт меню, поэтому ссылка ровно одна и не в списке.
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveAttribute('href', '/color-type')
+    expect(buttons[0].closest('li')).toBeNull()
+  })
+
+  it('мобильное меню и подвал идут по шагам: мерки, цветотип, стиль, капсула', () => {
+    renderLayout()
     fireEvent.click(screen.getByRole('button', { name: 'Открыть меню' }))
     const menu = document.getElementById('mobile-menu') as HTMLElement
-    expect(within(menu).queryByRole('link', { name: /Цветотип/ })).toBeNull()
+    const menuLabels = within(menu)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(menuLabels).toEqual(['Мерки', 'Цветотип', 'Стиль', 'Капсула', 'Приватность'])
+
+    const footer = screen.getByRole('contentinfo')
+    const footerSteps = within(footer)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+      .slice(0, 4)
+    expect(footerSteps).toEqual(['Мерки', 'Цветотип', 'Стиль', 'Капсула'])
   })
 
   it('кнопка «Поддержка» в шапке ведёт на страницу помощи', () => {
