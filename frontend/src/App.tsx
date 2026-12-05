@@ -10,6 +10,7 @@ import { LookPage } from './pages/LookPage'
 import { MeasurementsPage } from './pages/MeasurementsPage'
 import { PrivacyPage } from './pages/PrivacyPage'
 import { StylePage } from './pages/StylePage'
+import { SupportPage } from './pages/SupportPage'
 
 /** Таблица маршрутов. Новые экраны добавляются сюда. */
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/fitting/:productId" element={<FittingRoomPage />} />
         <Route path="/looks/:outfitId" element={<LookPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/support" element={<SupportPage />} />
         <Route
           path="*"
           element={
