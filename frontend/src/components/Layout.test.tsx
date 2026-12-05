@@ -46,4 +46,15 @@ describe('Layout', () => {
       '/privacy',
     )
   })
+
+  it('«Цветотип» — отдельная кнопка в шапке, а не пункт списка меню', () => {
+    renderLayout()
+    const nav = screen.getByRole('navigation', { name: 'Основное меню' })
+    const button = within(nav).getByRole('link', { name: 'Цветотип' })
+    expect(button).toHaveAttribute('href', '/color-type')
+    expect(button.closest('li')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть меню' }))
+    const menu = document.getElementById('mobile-menu') as HTMLElement
+    expect(within(menu).queryByRole('link', { name: 'Цветотип' })).toBeNull()
+  })
 })
