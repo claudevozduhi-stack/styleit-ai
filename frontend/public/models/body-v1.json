@@ -31,7 +31,11 @@
     "r-knee",
     "l-ankle",
     "r-ankle",
-    "ground"
+    "ground",
+    "l-eye",
+    "r-eye",
+    "l-eye-target",
+    "r-eye-target"
   ],
   "partIds": {
     "torso": 0,
@@ -41,38 +45,41 @@
     "leftLeg": 4,
     "rightLeg": 5
   },
+  "eyeRadiusShare": 0.24304,
   "layout": {
     "positions": {
       "offset": 0,
-      "count": 13403
+      "count": 13407
     },
     "indices": {
-      "offset": 160836,
+      "offset": 160884,
       "count": 80268
     },
     "parts": {
-      "offset": 321372,
+      "offset": 321420,
       "count": 13380
     },
     "armWeights": {
-      "offset": 334752,
+      "offset": 334800,
       "count": 13380
+    },
+    "skinRegions": {
+      "offset": 348180,
+      "count": 26760
     }
   },
   "targets": {
-    "female": 348132,
-    "female-weight-min": 455352,
-    "female-weight-max": 487588,
-    "male": 514232,
-    "male-weight-min": 621452,
-    "male-weight-max": 650376,
-    "bust-decr": 679916,
-    "bust-incr": 689000,
-    "waist-decr": 697988,
-    "waist-incr": 704472,
-    "hips-decr": 710956,
-    "hips-incr": 716424,
-    "mannequin-female": 721948,
-    "mannequin-male": 780576
+    "female": 374940,
+    "female-weight-min": 482192,
+    "female-weight-max": 514428,
+    "male": 541072,
+    "male-weight-min": 648324,
+    "male-weight-max": 677248,
+    "bust-decr": 706788,
+    "bust-incr": 715872,
+    "waist-decr": 724860,
+    "waist-incr": 731344,
+    "hips-decr": 737828,
+    "hips-incr": 743296
   }
 }

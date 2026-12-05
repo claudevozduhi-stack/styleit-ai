@@ -148,16 +148,3 @@ function gridIndices(cells: number): Uint32Array {
   }
   return indices
 }
-
-/** Точки окружности радиуса radius на высоте height вокруг центра (x, z), см. */
-export function ringPoints(
-  center: readonly [number, number],
-  radius: number,
-  height: number,
-  count: number,
-): Vec3[] {
-  return Array.from({ length: count }, (_, index) => {
-    const angle = (index / count) * Math.PI * 2
-    return [center[0] + radius * Math.cos(angle), height, center[1] + radius * Math.sin(angle)]
-  })
-}

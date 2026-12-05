@@ -12,9 +12,9 @@ import {
 import { fitInseam, fitShoulders } from './humanProportions'
 import { girthAt, slicePoints, trianglesOf, type TriangleSet } from './meshSlice'
 
-/** Насколько опустить руки из A-позы MakeHuman, рад (~19°): руки ближе к телу, как у
- * витринного манекена, но кисти ещё не задевают юбку и платье даже на широкой фигуре. */
-const ARM_LOWER_RAD = (19 * Math.PI) / 180
+/** Насколько опустить руки из A-позы MakeHuman, рад (~26°): руки свободно опущены, как в
+ * естественной стойке, но кисти ещё не задевают юбку и платье даже на широкой фигуре. */
+const ARM_LOWER_RAD = (26 * Math.PI) / 180
 /** Насколько свести ноги из широкой стойки MakeHuman, рад (~4°). */
 const LEG_CLOSE_RAD = (4 * Math.PI) / 180
 /** Индекс массы, при котором тело MakeHuman «среднее», и разброс до крайних морфов веса. */
@@ -83,7 +83,6 @@ export function baseWeights(m: Measurements): Record<string, number> {
     [m.gender]: 1,
     [`${m.gender}-weight-max`]: Math.max(build, 0),
     [`${m.gender}-weight-min`]: Math.max(-build, 0),
-    [`mannequin-${m.gender}`]: 1,
   }
 }
 

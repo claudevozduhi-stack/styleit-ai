@@ -74,7 +74,7 @@ export function CapsulePage() {
           </h2>
           <p className="max-w-2xl text-sm text-stone">
             Сочетания из вещей капсулы: образы стилиста и подборки по размеру, цвету и стилю.
-            Нажмите на образ, чтобы увидеть его целиком на манекене.
+            Нажмите на образ, чтобы увидеть его целиком на 3D-фигуре.
           </p>
         </div>
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

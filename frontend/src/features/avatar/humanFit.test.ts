@@ -90,7 +90,7 @@ describe('уровень груди', () => {
   })
 })
 
-describe('поза манекена', () => {
+describe('поза', () => {
   it('стопы стоят ближе, чем в широкой стойке MakeHuman, но не сходятся', () => {
     const fitted = fitHuman(model, female)
     const ankle = jointPosition(model, fitted.positions, 'l-ankle')
@@ -100,26 +100,25 @@ describe('поза манекена', () => {
   })
 })
 
-describe('витринный манекен', () => {
-  it('лицо гладкое: в профиле головы нет носа, губ и подбородка-ступеньки', () => {
+describe('живое лицо', () => {
+  it('в профиле головы есть нос: кончик носа выступает над переносицей больше чем на 1 см', () => {
     const fitted = fitHuman(model, female)
-    // Самая выступающая вперёд точка головы у середины лица на каждом сантиметре высоты.
+    // Самая выступающая вперёд точка середины лица на каждом полусантиметре высоты.
     const front = new Map<number, number>()
     for (let vertex = 0; vertex < model.vertexCount; vertex += 1) {
       if (model.parts[vertex] !== PART.head) continue
-      if (Math.abs(fitted.positions[vertex * 3] as number) > 1.5) continue
-      const level = Math.round(fitted.positions[vertex * 3 + 1] as number)
+      if (Math.abs(fitted.positions[vertex * 3] as number) > 0.6) continue
+      const level = Math.round((fitted.positions[vertex * 3 + 1] as number) * 2) / 2
       const z = fitted.positions[vertex * 3 + 2] as number
       front.set(level, Math.max(front.get(level) ?? -Infinity, z))
     }
-    const levels = [...front.keys()].sort((a, b) => a - b)
-    const bottom = levels[0] as number
-    const top = levels[levels.length - 1] as number
-    // Лицо — от подбородка до лба; кривизна профиля там как у яйца, без резких перепадов.
-    const face = levels.filter((y) => y > bottom + 2 && y < bottom + 0.75 * (top - bottom))
-    for (const y of face) {
-      const bend = (front.get(y + 1) ?? 0) - 2 * (front.get(y) ?? 0) + (front.get(y - 1) ?? 0)
-      expect(Math.abs(bend)).toBeLessThan(0.5)
-    }
+    const [noseLevel, noseZ] = [...front.entries()].reduce((best, entry) =>
+      entry[1] > best[1] ? entry : best,
+    )
+    // Кончик носа — на уровне лица, а не макушки или подбородка (~91 % роста).
+    expect(noseLevel / fitted.heightCm).toBeGreaterThan(0.88)
+    expect(noseLevel / fitted.heightCm).toBeLessThan(0.94)
+    const bridge = front.get(noseLevel + 3) ?? Infinity
+    expect(noseZ - bridge).toBeGreaterThan(1)
   })
 })
