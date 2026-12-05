@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { loadMeasurements } from '../storage/localStore'
 import { MeasurementsPage } from './MeasurementsPage'
 
 /** Рендерит страницу мерок внутри роутера (на ней есть ссылка на следующий шаг). */
@@ -48,11 +49,34 @@ describe('MeasurementsPage: быстрый выбор размера', () => {
   })
 })
 
-describe('MeasurementsPage: следующий шаг', () => {
+describe('MeasurementsPage: кнопка «Дальше»', () => {
   beforeEach(() => localStorage.clear())
 
-  it('после сохранения ведёт на отдельный шаг «Цветотип», без встроенной панели', () => {
-    renderPage()
+  /** Страница мерок и заглушка следующего шага, чтобы увидеть переход. */
+  function renderWithNextStep() {
+    render(
+      <MemoryRouter initialEntries={['/measurements']}>
+        <Routes>
+          <Route path="/measurements" element={<MeasurementsPage />} />
+          <Route path="/color-type" element={<p>Шаг «Цветотип»</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('сохраняет верные мерки и открывает шаг «Цветотип»', () => {
+    renderWithNextStep()
+    fireEvent.click(screen.getByRole('button', { name: /^M RU/ }))
+    fireEvent.change(field('Рост'), { target: { value: '168' } })
+    fireEvent.change(field('Вес'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: /Дальше: цветотип/ }))
+
+    expect(screen.getByText('Шаг «Цветотип»')).toBeInTheDocument()
+    expect(loadMeasurements()?.heightCm).toBe(168)
+  })
+
+  it('ссылка после сохранения тоже ведёт на цветотип, без встроенной панели', () => {
+    renderWithNextStep()
     fireEvent.click(screen.getByRole('button', { name: /^M RU/ }))
     fireEvent.change(field('Рост'), { target: { value: '170' } })
     fireEvent.change(field('Вес'), { target: { value: '60' } })
@@ -63,5 +87,14 @@ describe('MeasurementsPage: следующий шаг', () => {
       '/color-type',
     )
     expect(screen.queryByRole('complementary', { name: 'Цветотип' })).toBeNull()
+  })
+
+  it('при ошибках остаётся на мерках и ничего не сохраняет', () => {
+    renderWithNextStep()
+    fireEvent.click(screen.getByRole('button', { name: /Дальше: цветотип/ }))
+
+    expect(screen.queryByText('Шаг «Цветотип»')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeInTheDocument()
+    expect(loadMeasurements()).toBeNull()
   })
 })
