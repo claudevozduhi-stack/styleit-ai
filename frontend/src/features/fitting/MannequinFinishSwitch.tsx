@@ -13,7 +13,7 @@ export function MannequinFinishSwitch({ finish, onChange }: MannequinFinishSwitc
     <div
       role="group"
       aria-label="Цвет манекена"
-      className="absolute top-3 right-3 flex gap-2 rounded-full bg-white/80 px-2 py-1.5 shadow-sm"
+      className="absolute top-4 right-4 flex gap-2.5 rounded-full border border-line bg-white/90 px-3 py-2 backdrop-blur"
     >
       {MANNEQUIN_FINISH_ORDER.map((option) => (
         <Swatch

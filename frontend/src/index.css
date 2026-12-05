@@ -1,14 +1,121 @@
-/* Tailwind CSS v4 и базовые цвета интерфейса. */
+/*
+ * Tailwind CSS v4 и дизайн-система StyleIt: премиальный минимализм (ориентир — референс VELTRA).
+ * Палитра: чёрный, белый, графит и серые. Акцентный цвет `brand` — почти чёрный,
+ * поэтому все кнопки и ссылки получают строгий монохромный вид.
+ * Цвета посадки (fit-*) не меняются: они несут смысл в 3D-сцене и легенде.
+ */
+@import '@fontsource-variable/inter/opsz.css';
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --color-brand: #6d4aff;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-brand: #111111;
+  --color-ink: #0b0b0b;
+  --color-graphite: #2a2a2a;
+  --color-stone: #8a8a86;
+  --color-mist: #f3f3f1;
+  --color-line: #e4e4e0;
   --color-fit-loose: #3b82f6;
   --color-fit-good: #22c55e;
   --color-fit-tight: #ef4444;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+  @apply bg-white text-ink antialiased;
+  font-optical-sizing: auto;
+}
+
+::selection {
+  @apply bg-ink text-white;
+}
+
+/* Видимый фокус для клавиатуры вместо стандартного синего контура. */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+@layer components {
+  /* Мелкая подпись над заголовком: капс с разрядкой. */
+  .eyebrow {
+    @apply text-[11px] font-medium tracking-[0.22em] text-stone uppercase;
+  }
+
+  /* Крупный заголовок страницы. */
+  .page-title {
+    @apply text-4xl leading-[1.02] font-semibold tracking-[-0.035em] sm:text-5xl md:text-6xl;
+  }
+
+  .section-title {
+    @apply text-xl font-semibold tracking-[-0.02em] sm:text-2xl;
+  }
+
+  /* Основная кнопка: чёрная, без скругления-«таблетки», с мягким hover. */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-ink px-7 py-3.5 text-sm font-medium tracking-wide text-white transition duration-300 ease-(--ease-soft) hover:bg-graphite active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Вторичная кнопка: контур. */
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-ink px-7 py-3.5 text-sm font-medium tracking-wide text-ink transition duration-300 ease-(--ease-soft) hover:bg-ink hover:text-white;
+  }
+
+  /* Текстовая ссылка с подчёркиванием, которое проявляется при наведении. */
+  .link-underline {
+    @apply font-medium text-ink underline decoration-line decoration-1 underline-offset-4 transition-colors duration-300 hover:decoration-ink;
+  }
+
+  /* Поле ввода и список выбора. */
+  .field {
+    @apply mt-2 w-full rounded-md border border-line bg-white px-4 py-3 text-base text-ink transition-colors duration-200 outline-none placeholder:text-stone hover:border-stone focus:border-ink aria-[invalid=true]:border-red-500;
+  }
+
+  .field-label {
+    @apply text-[11px] font-medium tracking-[0.18em] text-graphite uppercase;
+  }
+
+  /* Карточка: светлая рамка, небольшое скругление, без тяжёлых теней. */
+  .card {
+    @apply rounded-lg border border-line bg-white;
+  }
+
+  /* Кнопка-чип (размеры, переключатели). */
+  .chip {
+    @apply rounded-md border border-line bg-white text-ink transition duration-200 hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white;
+  }
+
+  /* Сообщение об ошибке. */
+  .alert-error {
+    @apply rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800;
+  }
+}
+
+/* Плавное появление блоков; отключается, если пользователь просит меньше анимации. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 0.8s var(--ease-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-rise {
+    animation: none;
+  }
 }

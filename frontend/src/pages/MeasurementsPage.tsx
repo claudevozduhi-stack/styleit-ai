@@ -18,6 +18,7 @@ import {
   type SizeLabel,
 } from '../features/measurements/sizePresets'
 import type { BodyGender } from '../types/body'
+import { PageHeader } from '../components/PageHeader'
 
 /** Является ли поле формы одним из обхватов, которые заполняет быстрый выбор размера. */
 function isPresetKey(key: NumericKey): key is PresetKey {
@@ -71,49 +72,54 @@ export function MeasurementsPage() {
   }
 
   return (
-    <section className="max-w-xl space-y-4">
-      <h1 className="text-2xl font-bold">Ваши мерки</h1>
-      <p className="text-sm text-neutral-600">Мерки хранятся только в этом браузере.</p>
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <section>
+      <PageHeader eyebrow="Шаг 01 · Мерки" title="Ваши мерки">
+        <p>Мерки хранятся только в этом браузере.</p>
+      </PageHeader>
+      <form onSubmit={handleSubmit} noValidate className="max-w-3xl space-y-10">
         <SizeQuickPick
           gender={gender}
           selectedSize={selectedSize}
           onGenderChange={handleGenderChange}
           onSizeSelect={handleSizeSelect}
         />
-        {FIELDS.map((field) => (
-          <label key={field.key} className="block">
-            <span className="text-sm font-medium">{field.label}</span>
-            <input
-              inputMode="decimal"
-              name={field.key}
-              value={values[field.key]}
-              onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}
-              aria-invalid={errors[field.key] !== undefined}
-              className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2"
-            />
-            {field.hint && <span className="text-xs text-neutral-500">{field.hint}</span>}
-            {selectedSize !== null && isPresetKey(field.key) && (
-              <span className="block text-xs text-brand">
-                {presetHint(gender, selectedSize, field.key)}
-              </span>
-            )}
-            {errors[field.key] && (
-              <span className="block text-sm text-red-600">{errors[field.key]}</span>
-            )}
-          </label>
-        ))}
-        <button type="submit" className="rounded-lg bg-brand px-5 py-3 font-medium text-white">
-          Сохранить
-        </button>
-        {status && (
-          <p role="status">
-            {status}{' '}
-            <Link to="/color-type" className="text-brand underline">
-              Дальше: цветотип
-            </Link>
-          </p>
-        )}
+        <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
+          {FIELDS.map((field) => (
+            <label key={field.key} className="block">
+              <span className="field-label">{field.label}</span>
+              <input
+                inputMode="decimal"
+                name={field.key}
+                value={values[field.key]}
+                onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}
+                aria-invalid={errors[field.key] !== undefined}
+                className="field"
+              />
+              {field.hint && <span className="mt-1.5 block text-xs text-stone">{field.hint}</span>}
+              {selectedSize !== null && isPresetKey(field.key) && (
+                <span className="mt-1 block text-xs font-medium text-ink">
+                  {presetHint(gender, selectedSize, field.key)}
+                </span>
+              )}
+              {errors[field.key] && (
+                <span className="mt-1 block text-sm text-red-600">{errors[field.key]}</span>
+              )}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-line pt-8">
+          <button type="submit" className="btn-primary">
+            Сохранить
+          </button>
+          {status && (
+            <p role="status" className="text-sm">
+              {status}{' '}
+              <Link to="/color-type" className="link-underline">
+                Дальше: цветотип
+              </Link>
+            </p>
+          )}
+        </div>
       </form>
     </section>
   )

@@ -17,27 +17,35 @@ export function SizeQuickPick({
   onSizeSelect,
 }: SizeQuickPickProps) {
   return (
-    <div className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-      <fieldset className="flex gap-4">
-        <legend className="mb-1 text-sm font-medium">Фигура</legend>
-        {(['female', 'male'] as const).map((option) => (
-          <label key={option} className="flex items-center gap-2">
-            <input
-              type="radio"
-              name="gender"
-              value={option}
-              checked={gender === option}
-              onChange={() => onGenderChange(option)}
-            />
-            {option === 'female' ? 'Женская' : 'Мужская'}
-          </label>
-        ))}
+    <div className="card space-y-7 bg-mist/60 p-6 sm:p-8">
+      <fieldset>
+        <legend className="field-label mb-3">Фигура</legend>
+        <div className="inline-flex rounded-md border border-line bg-white p-1">
+          {(['female', 'male'] as const).map((option) => (
+            <label
+              key={option}
+              className={`cursor-pointer rounded-[5px] px-5 py-2 text-sm transition-colors duration-200 has-focus-visible:outline-2 has-focus-visible:outline-ink ${
+                gender === option ? 'bg-ink text-white' : 'text-stone hover:text-ink'
+              }`}
+            >
+              <input
+                type="radio"
+                name="gender"
+                value={option}
+                checked={gender === option}
+                onChange={() => onGenderChange(option)}
+                className="sr-only"
+              />
+              {option === 'female' ? 'Женская' : 'Мужская'}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <div role="group" aria-labelledby="size-quick-pick-title">
-        <p id="size-quick-pick-title" className="text-sm font-medium">
+        <p id="size-quick-pick-title" className="field-label">
           Ваш обычный размер
         </p>
-        <p className="mb-2 text-xs text-neutral-500">
+        <p className="mt-1 mb-4 text-sm text-stone">
           Заполним обхваты типичными значениями, их можно поправить.
         </p>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -47,14 +55,10 @@ export function SizeQuickPick({
               type="button"
               aria-pressed={selectedSize === size}
               onClick={() => onSizeSelect(size)}
-              className={`rounded-lg border px-2 py-2 text-center ${
-                selectedSize === size
-                  ? 'border-brand bg-brand text-white'
-                  : 'border-neutral-300 bg-white'
-              }`}
+              className="chip px-2 py-3 text-center"
             >
-              <span className="block font-medium">{size}</span>
-              <span className="block text-xs opacity-80">
+              <span className="block font-semibold">{size}</span>
+              <span className="block text-[11px] opacity-60">
                 RU {SIZE_PRESETS[gender][size].ruLabel}
               </span>
             </button>

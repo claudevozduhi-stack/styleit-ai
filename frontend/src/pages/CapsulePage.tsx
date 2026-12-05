@@ -1,5 +1,6 @@
 // Результат ИИ-стилиста: вещи капсулы, лучшие образы из них, смета и ссылки на магазины.
 import { Link } from 'react-router-dom'
+import { EmptyState, PageHeader } from '../components/PageHeader'
 import { ItemCard } from '../features/capsule/ItemCard'
 import { OutfitCard } from '../features/capsule/OutfitCard'
 import { formatKzt } from '../features/capsule/labels'
@@ -10,14 +11,19 @@ import type { Estimate } from '../types/analysis'
 /** Итог сметы: каждая вещь считается один раз. */
 function EstimateCard({ estimate }: { estimate: Estimate }) {
   return (
-    <aside className="rounded-lg bg-white p-4 shadow-sm">
-      <h2 className="font-semibold">Смета</h2>
-      <p>
-        {estimate.items_count} вещей на {formatKzt(estimate.total_kzt)} из{' '}
-        {formatKzt(estimate.budget_kzt)}.
-        {estimate.within_budget
-          ? ` Остаётся ${formatKzt(estimate.remaining_kzt)}.`
-          : ' Бюджет превышен.'}
+    <aside className="grid gap-6 rounded-lg bg-ink p-8 text-white md:grid-cols-[1fr_auto] md:items-end md:p-12">
+      <div className="space-y-3">
+        <h2 className="text-[11px] tracking-[0.22em] text-white/50 uppercase">Смета</h2>
+        <p className="text-lg leading-relaxed text-white/80">
+          {estimate.items_count} вещей на {formatKzt(estimate.total_kzt)} из{' '}
+          {formatKzt(estimate.budget_kzt)}.
+          {estimate.within_budget
+            ? ` Остаётся ${formatKzt(estimate.remaining_kzt)}.`
+            : ' Бюджет превышен.'}
+        </p>
+      </div>
+      <p className="text-4xl font-semibold tracking-[-0.04em] tabular-nums md:text-5xl">
+        {formatKzt(estimate.total_kzt)}
       </p>
     </aside>
   )
@@ -28,53 +34,59 @@ export function CapsulePage() {
   const capsule = loadCapsule()
   if (!capsule) {
     return (
-      <p>
+      <EmptyState>
         Капсулы пока нет.{' '}
-        <Link to="/style" className="text-brand underline">
+        <Link to="/style" className="link-underline">
           Соберите её
         </Link>
         .
-      </p>
+      </EmptyState>
     )
   }
   const items = capsuleItems(capsule)
   // Палитра цветотипа повышает оценку образов в «ваших» цветах; без неё оценка нейтральна.
   const outfits = bestOutfits(capsule, loadColorType()?.palette_hex ?? [])
   return (
-    <section className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold">Ваша капсула</h1>
-        <p className="text-neutral-700">
+    <section className="space-y-20">
+      <PageHeader eyebrow="Шаг 04 · Капсула" title="Ваша капсула">
+        <p className="text-ink">
           Тип фигуры: <strong>{capsule.body_type_title}</strong>. {capsule.summary}
         </p>
-        <p className="text-sm text-neutral-600">{capsule.fit_advice}</p>
-      </header>
-      <section className="space-y-3" aria-labelledby="capsule-items">
-        <h2 id="capsule-items" className="text-lg font-semibold">
-          Вещи капсулы
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <p className="text-sm">{capsule.fit_advice}</p>
+      </PageHeader>
+      <section className="space-y-8" aria-labelledby="capsule-items">
+        <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
+          <h2 id="capsule-items" className="section-title">
+            Вещи капсулы
+          </h2>
+          <span className="text-sm text-stone tabular-nums">{items.length}</span>
+        </div>
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((item) => (
             <ItemCard key={item.product.id} item={item} />
           ))}
         </ul>
       </section>
-      <section className="space-y-3" aria-labelledby="best-outfits">
-        <h2 id="best-outfits" className="text-lg font-semibold">
-          Лучшие образы
-        </h2>
-        <p className="text-sm text-neutral-600">
-          Сочетания из вещей капсулы: образы стилиста и подборки по размеру, цвету и стилю. Нажмите
-          на образ, чтобы увидеть его целиком на манекене.
-        </p>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="space-y-8" aria-labelledby="best-outfits">
+        <div className="space-y-3 border-b border-line pb-4">
+          <h2 id="best-outfits" className="section-title">
+            Лучшие образы
+          </h2>
+          <p className="max-w-2xl text-sm text-stone">
+            Сочетания из вещей капсулы: образы стилиста и подборки по размеру, цвету и стилю.
+            Нажмите на образ, чтобы увидеть его целиком на манекене.
+          </p>
+        </div>
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {outfits.map((outfit) => (
             <OutfitCard key={outfit.id} outfit={outfit} />
           ))}
         </ul>
       </section>
-      <EstimateCard estimate={capsule.estimate} />
-      <p className="text-xs text-neutral-500">{capsule.disclaimer}</p>
+      <div className="space-y-4">
+        <EstimateCard estimate={capsule.estimate} />
+        <p className="text-xs text-stone">{capsule.disclaimer}</p>
+      </div>
     </section>
   )
 }

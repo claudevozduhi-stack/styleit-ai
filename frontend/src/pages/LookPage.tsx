@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { EmptyState } from '../components/PageHeader'
 import { ItemCard } from '../features/capsule/ItemCard'
 import { formatKzt } from '../features/capsule/labels'
 import { findOutfit, type Outfit } from '../features/capsule/outfits'
@@ -27,13 +28,13 @@ function loadOutfit(id: string): Outfit | undefined {
 /** Короткое сообщение со ссылкой, когда показать нечего. */
 function Notice({ text, to, link }: { text: string; to: string; link: string }) {
   return (
-    <p>
+    <EmptyState>
       {text}{' '}
-      <Link to={to} className="text-brand underline">
+      <Link to={to} className="link-underline">
         {link}
       </Link>
       .
-    </p>
+    </EmptyState>
   )
 }
 
@@ -90,24 +91,34 @@ export function LookPage() {
     )
   }
   if (sizes.error) {
-    return <p role="alert">Не удалось подобрать размеры: {sizes.error.message}</p>
+    return (
+      <p role="alert" className="alert-error">
+        Не удалось подобрать размеры: {sizes.error.message}
+      </p>
+    )
   }
   return (
-    <section className="space-y-4">
-      <header className="space-y-1">
-        <Link to="/capsule" className="text-sm text-brand underline">
+    <section className="space-y-12">
+      <header className="animate-rise space-y-5">
+        <Link
+          to="/capsule"
+          className="inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.22em] text-stone uppercase transition-colors hover:text-ink"
+        >
           ← К капсуле
         </Link>
-        <h1 className="text-2xl font-bold">{outfit.title}</h1>
-        <p className="text-sm text-neutral-700">{outfit.explanation}</p>
+        <h1 className="page-title max-w-4xl">{outfit.title}</h1>
+        <p className="max-w-2xl leading-relaxed text-stone">{outfit.explanation}</p>
         <p className="text-sm">
-          Весь образ: <strong>{formatKzt(outfit.totalKzt)}</strong>
+          Весь образ:{' '}
+          <strong className="text-xl tracking-[-0.02em] tabular-nums">
+            {formatKzt(outfit.totalKzt)}
+          </strong>
         </p>
       </header>
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <div className="relative h-[420px] overflow-hidden rounded-lg bg-white shadow-sm md:h-[560px]">
+      <div className="grid items-start gap-8 md:grid-cols-[3fr_2fr] lg:gap-12">
+        <div className="relative h-[460px] overflow-hidden rounded-lg bg-mist md:sticky md:top-24 md:h-[640px]">
           {sizes.data ? (
-            <Suspense fallback={<p className="p-4">Загружаем 3D…</p>}>
+            <Suspense fallback={<p className="p-6 text-sm text-stone">Загружаем 3D…</p>}>
               <FittingScene
                 measurements={measurements}
                 garments={garments}
@@ -116,18 +127,18 @@ export function LookPage() {
               />
             </Suspense>
           ) : (
-            <p className="p-4">Считаем посадку…</p>
+            <p className="p-6 text-sm text-stone">Считаем посадку…</p>
           )}
           <MannequinFinishSwitch finish={finish} onChange={setFinish} />
         </div>
-        <div className="space-y-4">
+        <div className="space-y-6">
           <ColorModeSwitch colorMode={colorMode} onColorModeChange={setColorMode} />
           {sizes.data &&
             outfit.items.map((item, index) => {
               const recommendation = sizes.data?.[index] as SizeRecommendation
               return (
-                <div key={item.product.id} className="space-y-1">
-                  <p className="text-sm font-medium">{item.product.title}</p>
+                <div key={item.product.id} className="space-y-3 border-t border-line pt-5">
+                  <p className="field-label">{item.product.title}</p>
                   <SizeSwitcher
                     label={`Размер: ${item.product.title}`}
                     options={recommendation.options}
@@ -146,12 +157,12 @@ export function LookPage() {
             })}
         </div>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 lg:grid-cols-4">
         {outfit.items.map((item) => (
           <ItemCard key={item.product.id} item={item} />
         ))}
       </ul>
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-stone">
         Манекен построен только из ваших мерок прямо в браузере. Вещи надеты слоями: низ, верх,
         верхняя одежда. Вращайте манекен пальцем или мышью.
       </p>

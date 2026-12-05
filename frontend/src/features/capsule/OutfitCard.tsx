@@ -5,40 +5,51 @@ import { Swatch } from '../../components/Swatch'
 import { ITEM_FORMS, formatKzt, pluralRu } from './labels'
 import { scorePercent, type Outfit } from './outfits'
 
-/** Карточка-ссылка: название, цвета вещей, цена, оценка и сильные стороны образа. */
+/** Карточка-ссылка: полосы цветов вещей, название, цена, оценка и сильные стороны образа. */
 export function OutfitCard({ outfit }: { outfit: Outfit }) {
   return (
     <li>
       <Link
         to={`/looks/${outfit.id}`}
         aria-label={`Открыть образ «${outfit.title}»`}
-        className="block h-full space-y-2 rounded-lg border border-neutral-200 bg-white p-3 shadow-sm transition hover:border-brand"
+        className="group card block h-full overflow-hidden transition duration-500 ease-(--ease-soft) hover:-translate-y-1 hover:border-ink"
       >
-        <div className="flex items-start justify-between gap-2">
-          <p className="font-medium">{outfit.title}</p>
-          <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-xs">
-            {scorePercent(outfit.score)}%
-          </span>
-        </div>
-        <div className="flex gap-1">
+        <div aria-hidden className="flex h-36 border-b border-line">
           {outfit.items.map((item) => (
-            <Swatch
+            <span
               key={item.product.id}
-              size="sm"
-              color={item.product.color_hex}
-              label={`${item.product.title}, ${item.product.color_name}`}
+              className="flex-1 transition-[flex-grow] duration-700 ease-(--ease-soft) group-hover:first:flex-[1.6]"
+              style={{ backgroundColor: item.product.color_hex }}
             />
           ))}
         </div>
-        <p className="text-sm text-neutral-600">
-          {pluralRu(outfit.items.length, ITEM_FORMS)} · {formatKzt(outfit.totalKzt)}
-        </p>
-        {outfit.reasons.length > 0 && (
-          <p className="flex items-center gap-1 text-xs text-neutral-500">
-            {outfit.fromStylist && <Sparkles className="h-3 w-3" aria-hidden />}
-            {outfit.reasons.join(' · ')}
+        <div className="space-y-3 p-5">
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-lg font-semibold tracking-[-0.02em]">{outfit.title}</p>
+            <span className="shrink-0 rounded-sm bg-ink px-2 py-0.5 text-xs font-medium text-white tabular-nums">
+              {scorePercent(outfit.score)}%
+            </span>
+          </div>
+          <div className="flex gap-1.5">
+            {outfit.items.map((item) => (
+              <Swatch
+                key={item.product.id}
+                size="sm"
+                color={item.product.color_hex}
+                label={`${item.product.title}, ${item.product.color_name}`}
+              />
+            ))}
+          </div>
+          <p className="text-sm text-graphite">
+            {pluralRu(outfit.items.length, ITEM_FORMS)} · {formatKzt(outfit.totalKzt)}
           </p>
-        )}
+          {outfit.reasons.length > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-stone">
+              {outfit.fromStylist && <Sparkles className="h-3 w-3" aria-hidden />}
+              {outfit.reasons.join(' · ')}
+            </p>
+          )}
+        </div>
       </Link>
     </li>
   )
