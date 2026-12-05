@@ -26,7 +26,7 @@ const TITLE_FABRIC: Array<[RegExp, FabricKind]> = [
   [/кож|leather/i, 'leather'],
   [/джинс|деним|denim/i, 'denim'],
   [/шерст|твид|кашемир|драп|wool|tweed/i, 'wool'],
-  [/трикотаж|вязан|джерси|knit|jersey/i, 'knit'],
+  [/трикотаж|вязан|вязк|джерси|knit|jersey/i, 'knit'],
 ]
 
 /** Ткань вещи: по названию товара, иначе по категории. */

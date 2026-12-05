@@ -26,6 +26,7 @@ describe('рисунок по названию товара', () => {
     ['Укороченная облегающая футболка с полосками', 'stripes'],
     ['Тельняшка', 'stripes'],
     ['Рубашка в полоску', 'stripes'],
+    ['Прямые брюки ажурной вязки', 'openwork'],
   ])('«%s» — %s', (title, kind) => {
     expect(patternFor(title)).toBe(kind)
   })
@@ -83,13 +84,13 @@ describe('шейдер рисунка', () => {
   })
 
   it('по окружности шаг рисунка делит единицу развёртки: рисунок смыкается на шве', () => {
-    for (const kind of ['check', 'dots', 'rib', 'floral'] as const) {
+    for (const kind of ['check', 'dots', 'rib', 'floral', 'openwork'] as const) {
       const repeats = TEXTURE_UNIT_CM / PATTERN_STEP_CM[kind]
       expect(Math.abs(repeats - Math.round(repeats))).toBeLessThan(1e-9)
     }
   })
 
-  it.each<PatternKind>(['stripes', 'check', 'dots', 'rib', 'floral'])(
+  it.each<PatternKind>(['stripes', 'check', 'dots', 'rib', 'floral', 'openwork'])(
     '%s: развёртка в сантиметрах, краски в uniform, свой ключ программы',
     (kind) => {
       const patched = shader()
@@ -101,6 +102,16 @@ describe('шейдер рисунка', () => {
       expect(patternProgramKey(pattern)).toBe(`pattern-${kind}`)
     },
   )
+
+  it('ажур — сквозные дырочки через alpha, принт — доля краски для прозрачной ткани', () => {
+    const openwork = shader()
+    patchFabricPattern(openwork, fabricPattern('openwork', '#111111'))
+    expect(openwork.fragmentShader).toContain('diffuseColor.a *=')
+    const floral = shader()
+    patchFabricPattern(floral, fabricPattern('floral', '#111111'))
+    expect(floral.fragmentShader).toContain('float patternInk = 0.0;')
+    expect(floral.fragmentShader).toMatch(/patternInk = mix\(/)
+  })
 
   it('однотонная ткань — отдельный ключ программы без рисунка', () => {
     expect(patternProgramKey(null)).toBe('plain')

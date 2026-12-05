@@ -1,11 +1,11 @@
-// Рисунок ткани: клетка, полоски, горошек, рубчик или мелкий цветочный принт. Рисунок
+// Рисунок ткани: клетка, полоски, горошек, рубчик, мелкий цветочный принт или ажур. Рисунок
 // узнаётся по названию товара (каталог хранит только факты, отдельного поля нет) и
 // рисуется шейдером по развёртке ткани в сантиметрах, без внешних картинок.
 import type { Rgb } from '../avatar/loft'
 import { hexToRgb, srgbToLinear } from './colors'
 
 /** Вид рисунка ткани. */
-export type PatternKind = 'stripes' | 'check' | 'dots' | 'rib' | 'floral'
+export type PatternKind = 'stripes' | 'check' | 'dots' | 'rib' | 'floral' | 'openwork'
 
 /**
  * Слова в названии, по которым понятен рисунок по всей ткани. Полоски «по бокам»,
@@ -14,6 +14,7 @@ export type PatternKind = 'stripes' | 'check' | 'dots' | 'rib' | 'floral'
  * Принт «на груди» или графический — одна картинка, а не рисунок по всей ткани.
  */
 const TITLE_PATTERN: Array<[RegExp, PatternKind]> = [
+  [/ажур|пойнтел|openwork|pointelle/i, 'openwork'],
   [/в\s+клетку|клетчат|шотландк|plaid|tartan|check/i, 'check'],
   [/в\s+горош|горошек|polka/i, 'dots'],
   [/в\s+рубчик|рубчик|\bribbed\b/i, 'rib'],

@@ -5,7 +5,8 @@ import { DEFAULT_LOFT, loftMesh, type LoftRing, type MeshData } from '../avatar/
 import { NO_FEATURES } from '../avatar/profile'
 import type { Landmarks } from '../avatar/sections'
 import { garmentFacings } from './hemFacing'
-import { cutSkirt, flounceShape, pleatShape, skirtCutFor } from './skirtCut'
+import { cutSkirt, skirtCutFor } from './skirtCut'
+import { flounceShape, gatherShape, pleatShape } from './skirtShapes'
 
 /** Юбка-труба радиуса 25 см от y = 50 (подол) до y = 100 (пояс) с подгибом. */
 function skirt(): MeshData {
@@ -26,7 +27,7 @@ function skirt(): MeshData {
   })
 }
 
-const landmarks = { hipsY: 92, kneeY: 48, crotchY: 80 } as Landmarks
+const landmarks = { hipsY: 92, kneeY: 48, crotchY: 80, waistY: 96 } as Landmarks
 
 /** Горизонтальный радиус вершины. */
 const radius = (mesh: MeshData, vertex: number) =>
@@ -39,6 +40,7 @@ describe('крой по названию', () => {
     expect(skirtCutFor('dress', 'Длинный сарафан с воланами')?.flounces).toBe(2)
     expect(skirtCutFor('dress', 'Платье миди с асимметричным подолом')?.asymmetric).toBe(true)
     expect(skirtCutFor('skirt', 'Прямая юбка до колена со шлицей')?.slit).toBe(true)
+    expect(skirtCutFor('dress', 'Платье из марлевки со сборками')?.gathers).toBe(true)
   })
 
   it('гладкая юбка и не юбка — без деталей кроя', () => {
@@ -67,7 +69,7 @@ describe('плиссе и воланы', () => {
     const mesh = skirt()
     const cut = cutSkirt(
       mesh,
-      { pleats: true, flounces: 1, asymmetric: false, slit: false },
+      { pleats: true, gathers: false, flounces: 1, asymmetric: false, slit: false },
       landmarks,
     )
     const { rows, columns } = mesh.layout!
@@ -78,12 +80,53 @@ describe('плиссе и воланы', () => {
   })
 })
 
+describe('сборки под поясом', () => {
+  it('на шве и выше складок нет, сразу под ним — глубокие складки, к подолу мельче', () => {
+    expect(gatherShape(0, 0.4)).toEqual({ push: 0, shade: 1 })
+    expect(gatherShape(-5, 0.4)).toEqual({ push: 0, shade: 1 })
+    const angles = Array.from({ length: 360 }, (_, index) => (index / 360) * 2 * Math.PI)
+    const spread = (drop: number) => {
+      const pushes = angles.map((angle) => gatherShape(drop, angle).push)
+      return Math.max(...pushes) - Math.min(...pushes)
+    }
+    expect(spread(5)).toBeGreaterThan(0.9)
+    expect(spread(45)).toBeLessThan(spread(5))
+    expect(spread(45)).toBeGreaterThan(0.3)
+    // Дно складки темнее гребня.
+    const shades = angles.map((angle) => gatherShape(5, angle).shade)
+    expect(Math.min(...shades)).toBeLessThan(0.75)
+    expect(Math.max(...shades)).toBeCloseTo(1, 2)
+  })
+
+  it('окружность замыкается: форма при угле −π и π одна и та же', () => {
+    expect(gatherShape(10, -Math.PI).push).toBeCloseTo(gatherShape(10, Math.PI).push, 6)
+  })
+
+  it('сборки только выводят ткань наружу и только ниже талии', () => {
+    const mesh = skirt()
+    const cut = cutSkirt(
+      mesh,
+      { pleats: false, gathers: true, flounces: 0, asymmetric: false, slit: false },
+      landmarks,
+    )
+    const { rows, columns } = mesh.layout!
+    let moved = 0
+    for (let vertex = 0; vertex < rows * columns; vertex += 1) {
+      const y = mesh.positions[vertex * 3 + 1] as number
+      expect(radius(cut, vertex)).toBeGreaterThanOrEqual(radius(mesh, vertex) - 1e-3)
+      if (y >= landmarks.waistY) expect(radius(cut, vertex)).toBeCloseTo(radius(mesh, vertex), 3)
+      else if (radius(cut, vertex) > radius(mesh, vertex) + 0.5) moved += 1
+    }
+    expect(moved).toBeGreaterThan(columns)
+  })
+})
+
 describe('асимметрия и шлица', () => {
   it('подол на высокой стороне выше, чем на противоположной', () => {
     const mesh = skirt()
     const cut = cutSkirt(
       mesh,
-      { pleats: false, flounces: 0, asymmetric: true, slit: false },
+      { pleats: false, gathers: false, flounces: 0, asymmetric: true, slit: false },
       landmarks,
     )
     const { columns, firstRow } = mesh.layout!
@@ -101,7 +144,7 @@ describe('асимметрия и шлица', () => {
     const mesh = skirt()
     const cut = cutSkirt(
       mesh,
-      { pleats: false, flounces: 0, asymmetric: false, slit: true },
+      { pleats: false, gathers: false, flounces: 0, asymmetric: false, slit: true },
       landmarks,
     )
     expect(cut.indices.length).toBeLessThan(mesh.indices.length)

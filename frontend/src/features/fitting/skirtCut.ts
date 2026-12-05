@@ -1,35 +1,33 @@
-// Крой юбки и платья по названию товара: плиссе, воланы по низу, асимметричный подол и
-// шлица сзади. Меняет готовую сетку туловищной детали (после того как ткань отодвинута
-// от тела): складки плиссе и воланы только выходят наружу, подол поднимается по самой
-// поверхности, шлица — открытая полоса в середине спинки. Без новых вершин.
+// Крой юбки и платья по названию товара: плиссе, воланы по низу, сборки под поясом,
+// асимметричный подол и шлица сзади. Меняет готовую сетку туловищной детали (после того
+// как ткань отодвинута от тела): складки плиссе, сборки и воланы только выходят наружу
+// (формы — в skirtShapes.ts), подол поднимается по самой поверхности, шлица — открытая
+// полоса в середине спинки. Без новых вершин.
 import { gridNormals, smoothNormalsVertically } from '../avatar/loftGrid'
 import { partRows, type MeshData } from '../avatar/loft'
 import type { Landmarks } from '../avatar/sections'
 import type { Category } from '../../types/catalog'
 import { columnPaths } from './quilting'
+import {
+  PLEAT_DEPTH_CM,
+  PLEAT_RAMP_CM,
+  flounceShape,
+  gatherShape,
+  pleatShape,
+  ramp,
+} from './skirtShapes'
 
 /** Детали кроя юбки или платья; всё необязательно. */
 export interface SkirtCut {
   pleats: boolean
+  /** Сборки: ткань присобрана по линии талии мелкими неровными складками. */
+  gathers: boolean
   /** Число ярусов воланов по низу: 0 — нет. */
   flounces: number
   asymmetric: boolean
   slit: boolean
 }
 
-/** Плиссе: глубина складки у подола, см, и на какой длине от бёдер она набирается. */
-const PLEAT_DEPTH_CM = 1.4
-const PLEAT_RAMP_CM = 14
-/** Насколько темнее внутренний сгиб складки плиссе. */
-const PLEAT_SHADE = 0.3
-/** Волан: высота яруса, насколько расклёшен его низ, число волн и их глубина, см. */
-const FLOUNCE_CM = 12
-const FLOUNCE_FLARE_CM = 4
-const FLOUNCE_WAVES = 22
-const FLOUNCE_WAVE_CM = 1.2
-/** Шов волана: ступенька наружу и полоса тени под ней. */
-const FLOUNCE_STEP_CM = 0.35
-const FLOUNCE_SEAM_SHADE = 0.35
 /** Асимметрия: насколько короче высокая сторона подола и до какой высоты сжимается ткань. */
 const ASYMMETRY_CM = 18
 const ASYMMETRY_ZONE_CM = 40
@@ -47,6 +45,7 @@ export function skirtCutFor(category: Category, title = ''): SkirtCut | null {
   if (!SKIRTED.has(category)) return null
   const cut: SkirtCut = {
     pleats: /плисс|гофре|pleat/i.test(title),
+    gathers: /сборк|присобран|gather/i.test(title),
     flounces: /волан|оборк|ruffle|flounce/i.test(title)
       ? /воланами|оборками|ярус|ruffles|flounces/i.test(title)
         ? 2
@@ -55,13 +54,7 @@ export function skirtCutFor(category: Category, title = ''): SkirtCut | null {
     asymmetric: /асимметр|asymmetr/i.test(title),
     slit: /шлиц|разрез|slit/i.test(title),
   }
-  return cut.pleats || cut.flounces > 0 || cut.asymmetric || cut.slit ? cut : null
-}
-
-/** Плавный рост от 0 (value ≤ 0) к 1 (value ≥ width). */
-function ramp(value: number, width: number): number {
-  const t = Math.min(Math.max(value / width, 0), 1)
-  return t * t * (3 - 2 * t)
+  return cut.pleats || cut.gathers || cut.flounces > 0 || cut.asymmetric || cut.slit ? cut : null
 }
 
 /** Решётка детали: размеры, путь вдоль столбцов и центры колец. */
@@ -152,33 +145,6 @@ function liftHem(mesh: MeshData, grid: Grid, raise: (column: number) => number):
   return positions
 }
 
-/** Сдвиг наружу и доля света вершины на расстоянии distance от подола (воланы, плиссе). */
-interface Shape {
-  push: number
-  shade: number
-}
-
-/** Плиссе: через столбец — гребень складки наружу, между ними — внутренний сгиб темнее. */
-export function pleatShape(column: number, depth: number): Shape {
-  const ridge = column % 2 === 0
-  return { push: ridge ? depth : 0, shade: ridge ? 1 : 1 - PLEAT_SHADE * (depth / PLEAT_DEPTH_CM) }
-}
-
-/**
- * Воланы: ярусы высотой FLOUNCE_CM снизу вверх. Низ яруса расклёшен и идёт мелкими
- * волнами, весь ярус чуть выступает над тканью выше него, у шва сверху — тень.
- */
-export function flounceShape(distance: number, angle: number, tiers: number): Shape {
-  const tier = Math.floor(distance / FLOUNCE_CM)
-  if (tier < 0 || tier >= tiers) return { push: 0, shade: 1 }
-  const local = distance - tier * FLOUNCE_CM
-  const fall = 1 - local / FLOUNCE_CM
-  const wave = 0.5 + 0.5 * Math.sin(FLOUNCE_WAVES * angle + tier * 1.7)
-  const push = FLOUNCE_STEP_CM + FLOUNCE_FLARE_CM * fall ** 1.5 + FLOUNCE_WAVE_CM * fall * wave
-  const seam = 1 - FLOUNCE_SEAM_SHADE * ramp(local - (FLOUNCE_CM - 1.5), 1.5)
-  return { push, shade: seam * (1 - 0.15 * fall * (1 - wave)) }
-}
-
 /** Столбец середины спинки (ближайший к −Z). */
 function backColumn(positions: Float32Array, grid: Grid): number {
   let best = 0
@@ -240,7 +206,8 @@ function openSlit(mesh: MeshData, grid: Grid, positions: Float32Array) {
 
 /**
  * Туловищная деталь юбки или платья с деталями кроя cut. Плиссе и воланы — от бёдер
- * вниз (у платья верх гладкий), подол поднят на высокой стороне, шлица — сзади.
+ * вниз, сборки — от талии вниз (у платья верх гладкий), подол поднят на высокой
+ * стороне, шлица — сзади.
  */
 export function cutSkirt(mesh: MeshData, cut: SkirtCut, landmarks: Landmarks): MeshData {
   const layout = mesh.layout
@@ -269,9 +236,12 @@ export function cutSkirt(mesh: MeshData, cut: SkirtCut, landmarks: Landmarks): M
         ? pleatShape(column, PLEAT_DEPTH_CM * ramp(landmarks.hipsY - y, PLEAT_RAMP_CM))
         : { push: 0, shade: 1 }
       const flounce = flounceShape(distance, angle, cut.flounces)
-      nudge(positions, vertex, outward(positions, vertex, center), pleat.push + flounce.push)
+      const gather = cut.gathers ? gatherShape(landmarks.waistY - y, angle) : { push: 0, shade: 1 }
+      const push = pleat.push + flounce.push + gather.push
+      nudge(positions, vertex, outward(positions, vertex, center), push)
+      const shade = pleat.shade * flounce.shade * gather.shade
       for (let channel = 0; channel < 3; channel += 1)
-        colors[vertex * 3 + channel] = colors[vertex * 3 + channel]! * pleat.shade * flounce.shade
+        colors[vertex * 3 + channel] = colors[vertex * 3 + channel]! * shade
     }
   }
   const slit = cut.slit ? openSlit(mesh, grid, positions) : null
