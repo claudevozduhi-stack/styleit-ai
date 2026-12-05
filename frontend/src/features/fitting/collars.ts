@@ -19,6 +19,7 @@ export function collarKindFor(category: Category, title = ''): CollarKind {
   const hooded = /капюш|hood/i.test(title)
   if (category === 'hoodie') {
     if (/стойк/i.test(title)) return 'stand'
+    if (/отложн/i.test(title)) return 'shirt'
     // Свитшот — круглый вырез без капюшона, если капюшон не назван явно.
     return /свитшот|sweatshirt/i.test(title) && !hooded ? 'none' : 'hood'
   }

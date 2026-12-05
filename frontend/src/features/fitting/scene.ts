@@ -13,8 +13,10 @@ import { garmentFacings } from './hemFacing'
 import { withCavity } from './inside'
 import { quiltFor, quiltMesh } from './quilting'
 import { wearDenim } from './denimWear'
-import { cutSkirt, skirtCutFor } from './skirtCut'
-import { puffPocket } from './pocket'
+import { cutSkirt, skirtCutFor, type SkirtCut } from './skirtCut'
+import { pocketSpecFor, puffPockets, type PocketSpec } from './pocket'
+import { ELASTIC_CUFF, ELASTIC_WAIST, gatherAtEdge } from './elasticGathers'
+import { titleDetailsFor, type TitleDetails } from './titleDetails'
 import { liningMesh } from './lining'
 import { finishFor } from './fabricFinish'
 
@@ -66,10 +68,23 @@ const SKIRT_CUT_TORSO: TorsoDetail = {
   radialSegments: DEFAULT_LOFT.radialSegments * 2,
 }
 
-/** Сетка туловища худи: края кармана ровные, а колец немного больше обычного. */
+/**
+ * Сетка туловища худи с карманами внизу переда: края карманов ровные, по окружности
+ * вдвое больше вершин, колец немного больше обычного.
+ */
 const POCKET_TORSO: TorsoDetail = {
   stepsPerSpan: 6,
   radialSegments: DEFAULT_LOFT.radialSegments * 2,
+}
+
+/**
+ * Сетка облегающего туловища рубашки или брюк с нагрудными карманами или поясом на
+ * резинке: колец больше, а вершин по окружности обычное число — на облегающей вещи
+ * частая окружность даёт просветы тела между сечениями.
+ */
+const FITTED_DETAIL_TORSO: TorsoDetail = {
+  stepsPerSpan: 6,
+  radialSegments: DEFAULT_LOFT.radialSegments,
 }
 
 /** Сетки вещи: каждая деталь — открытая «труба» из колец. */
@@ -104,6 +119,27 @@ export interface GarmentSceneData {
   linings: MeshData[]
 }
 
+/** Что меняет форму деталей вещи после отодвигания от тела. */
+interface PartShaping {
+  cut: SkirtCut | null
+  pockets: PocketSpec | null
+  details: TitleDetails
+  body: BodyModel | undefined
+}
+
+/**
+ * Форма детали по названию: на туловище — карманы, сборки под резинкой пояса или крой
+ * юбки; на штанинах — сборки над манжетами.
+ */
+function shapePart(mesh: MeshData, part: GarmentPart, shaping: PartShaping): MeshData {
+  const { cut, pockets, details, body } = shaping
+  if (part.kind === 'leg') return details.cuffedLegs ? gatherAtEdge(mesh, ELASTIC_CUFF) : mesh
+  if (part.kind !== 'torso') return mesh
+  const pocketed = pockets ? puffPockets(mesh, pockets) : mesh
+  const gathered = details.elasticWaist ? gatherAtEdge(pocketed, ELASTIC_WAIST) : pocketed
+  return cut && body ? cutSkirt(gathered, cut, body.landmarks) : gathered
+}
+
 /**
  * Сетки деталей вещи и её швов по категории и названию товара (ткань — по названию).
  * Если передано тело, ткань мягко затеняется под руками, между ног и в складках.
@@ -121,20 +157,24 @@ export function garmentSceneData(
   const surface = under
   const quilt = quiltFor(title)
   const cut = body ? skirtCutFor(category, title) : null
-  // Карман-кенгуру рисуется у всех худи (см. topDetails.ts).
-  const pocket = category === 'hoodie'
-  const cleared = garmentMeshes(
-    parts,
-    pocket ? POCKET_TORSO : cut ? SKIRT_CUT_TORSO : PLAIN_TORSO,
-  ).map((mesh, index) => {
+  const details = titleDetailsFor(category, title)
+  const pockets = pocketSpecFor(details.pocket)
+  // Карманам и сборкам на поясе нужна частая сетка туловища по окружности.
+  const torso =
+    pockets?.edge === 'bottom'
+      ? POCKET_TORSO
+      : pockets || details.elasticWaist
+        ? FITTED_DETAIL_TORSO
+        : cut
+          ? SKIRT_CUT_TORSO
+          : PLAIN_TORSO
+  const cleared = garmentMeshes(parts, torso).map((mesh, index) => {
     const part = parts[index] as GarmentPart
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
     const fitted = surface ? clearBody(mesh, part.kind, surface) : mesh
-    // Стёжка, крой юбки и карман только наружу: ткань не уходит в тело.
+    // Стёжка, крой юбки, карманы и сборки только наружу: ткань не уходит в тело.
     const quilted = quilt ? quiltMesh(fitted, quilt) : fitted
-    if (part.kind !== 'torso') return quilted
-    if (pocket) return puffPocket(quilted)
-    return cut && body ? cutSkirt(quilted, cut, body.landmarks) : quilted
+    return shapePart(quilted, part, { cut, pockets, details, body })
   })
   const shaded = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
   // «Варка» джинсов: светлее там, где деним трётся (нужны уровни тела).

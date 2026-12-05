@@ -4,7 +4,20 @@ import type { SizeOption } from '../../types/analysis'
 import { buildBodyModel } from '../avatar/sections'
 import { buildGarment } from './garment'
 import { garmentMeshes, garmentSceneData } from './scene'
-import { pocketDistance, pocketShape, puffPocket } from './pocket'
+import {
+  insetOutline,
+  outlineDistance,
+  pocketShape,
+  pocketSpecFor,
+  puffPockets,
+  type PocketOutline,
+} from './pocket'
+
+/** Карман-кенгуру худи. */
+const kangaroo = pocketSpecFor('kangaroo')!
+const outline = kangaroo.outlines[0] as PocketOutline
+const pocketDistance = (point: readonly [number, number]) => outlineDistance(outline, point)
+const shape = (point: readonly [number, number]) => pocketShape(outline, point, kangaroo.puffCm)
 
 const body = buildBodyModel({
   gender: 'male',
@@ -39,19 +52,50 @@ describe('контур кармана', () => {
   })
 
   it('внутри — подушка, у входа край отстоит сильнее, чем у пришитого края', () => {
-    expect(pocketShape([0, 15]).push).toBeCloseTo(0.45, 2)
+    expect(shape([0, 15]).push).toBeCloseTo(0.45, 2)
     // Чуть внутри от косого входа и от низа кармана на одном расстоянии от края.
-    const nearOpening = pocketShape([14 - 0.4, 18.5 - 0.15])
-    const nearBottom = pocketShape([0, 7.3])
+    const nearOpening = shape([14 - 0.4, 18.5 - 0.15])
+    const nearBottom = shape([0, 7.3])
     expect(nearOpening.push).toBeGreaterThan(nearBottom.push)
   })
 
   it('снаружи: тень проёма у входа глубже тени у пришитого края', () => {
-    const opening = pocketShape([14.4, 18.7]).shade
-    const sewn = pocketShape([0, 6.7]).shade
+    const opening = shape([14.4, 18.7]).shade
+    const sewn = shape([0, 6.7]).shade
     expect(opening).toBeLessThan(sewn)
     expect(sewn).toBeLessThan(1)
-    expect(pocketShape([0, 40])).toEqual({ push: 0, shade: 1 })
+    expect(shape([0, 40])).toEqual({ push: 0, shade: 1 })
+  })
+})
+
+describe('виды карманов', () => {
+  it('у худи на молнии два кармана, зеркальных относительно середины, у каждого свой вход', () => {
+    const split = pocketSpecFor('split')!
+    expect(split.outlines).toHaveLength(2)
+    const [right, left] = split.outlines as [PocketOutline, PocketOutline]
+    expect(outlineDistance(right, [8, 15]).distance).toBeLessThan(0)
+    expect(outlineDistance(left, [-8, 15]).distance).toBeLessThan(0)
+    // Посередине — молния, не карман.
+    expect(outlineDistance(right, [0, 15]).distance).toBeGreaterThan(0)
+    expect(outlineDistance(left, [0, 15]).distance).toBeGreaterThan(0)
+    // Вход левого — косая сторона снаружи (зеркально правому).
+    const opening = left.points[left.openings[0]!]!
+    expect(opening[0]).toBeLessThan(-10)
+  })
+
+  it('нагрудный карман рубашки слева у владельца, у накладных клапаны и нет тени входа', () => {
+    const chest = pocketSpecFor('chest')!
+    expect(chest.edge).toBe('top')
+    expect(chest.outlines[0]!.points.every(([offset]) => offset < 0)).toBe(true)
+    const pair = pocketSpecFor('patchPair')!
+    expect(pair.flaps).toBe(true)
+    expect(pair.outlines.every((item) => item.openings.length === 0)).toBe(true)
+    expect(pocketSpecFor('none')).toBeNull()
+  })
+
+  it('строчка внутри контура на заданном отступе', () => {
+    for (const point of insetOutline(outline.points, 0.5))
+      expect(outlineDistance(outline, point).distance).toBeCloseTo(-0.5, 5)
   })
 })
 
@@ -60,7 +104,7 @@ describe('перед худи', () => {
 
   it('карман выступает спереди и не трогает спинку', () => {
     const [plain] = garmentMeshes(parts)
-    const puffed = puffPocket(plain!)
+    const puffed = puffPockets(plain!, kangaroo)
     const { rows, columns } = plain!.layout!
     let frontMoved = 0
     for (let vertex = 0; vertex < rows * columns; vertex += 1) {

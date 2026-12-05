@@ -1,63 +1,24 @@
-// Детали верха, нарисованные кодом по поверхности: планка и пуговицы рубашки, кокетка,
-// манжеты; карман-кенгуру, резинка и шнурки худи; молния куртки. Формы общие, без
-// узнаваемого дизайна марок.
-import type { MeshData, Rgb } from '../avatar/loft'
+// Детали вещи, нарисованные кодом по поверхности: планка и пуговицы рубашки, кокетка,
+// манжеты; карманы (кенгуру, по бокам от молнии, нагрудные с клапанами), резинка и
+// шнурки худи; застёжки (closureDetails.ts); лампасы, резинка в поясе и манжеты брюк
+// (sideDetails.ts). Что рисовать, узнаётся по категории и названию (titleDetails.ts).
+// Формы общие, без узнаваемого дизайна марок.
+import type { MeshData } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import type { GarmentPart } from './garment'
+import { addClosure } from './closureDetails'
 import { collarKindFor } from './collars'
 import { addJeansDetails } from './jeansDetails'
-import { kangarooPocket } from './pocket'
-import {
-  curve,
-  patternCanvas,
-  patternPath,
-  type PatternCanvas,
-  type PatternPoint,
-} from './patternCanvas'
-import { SEAM_LINE, addLine, stitchLine, type LineStyle, type TrimBuffer } from './seams'
-import { columnLength, type SurfacePoint } from './surfacePath'
+import { curve, patternCanvas, patternPath } from './patternCanvas'
+import { insetOutline, pocketSpecFor, type PocketSpec } from './pocket'
+import { SEAM_LINE, addLine, stitchLine, type TrimBuffer } from './seams'
+import { addSideDetails } from './sideDetails'
+import { titleDetailsFor, type TitleDetails } from './titleDetails'
+import { across, addCuff, addRib, colorAt, frontLength, tint, vertical } from './trimHelpers'
 import { addButton, addCord } from './trimShapes'
 
 /** Дополнительные детали вещи: рисуются для каждой части вместе со швами. */
 export type GarmentExtras = (buffer: TrimBuffer, part: GarmentPart, mesh: MeshData) => void
-
-/** Затемнить или осветлить цвет: share > 0 — к белому, < 0 — к чёрному. */
-function tint(color: Rgb, share: number): Rgb {
-  const target = share > 0 ? 1 : 0
-  const amount = Math.abs(share)
-  return [
-    color[0] + (target - color[0]) * amount,
-    color[1] + (target - color[1]) * amount,
-    color[2] + (target - color[2]) * amount,
-  ]
-}
-
-/** Длина детали по середине переда от края до края, см. */
-function frontLength(canvas: PatternCanvas): number {
-  return columnLength(canvas.mesh, canvas.layout, Math.round(canvas.front))
-}
-
-/** Вертикальная линия выкройки на сдвиге offset от середины между расстояниями from и to. */
-function vertical(offset: number, from: number, to: number): PatternPoint[] {
-  return [
-    [offset, from],
-    [offset, to],
-  ]
-}
-
-/** Горизонтальная линия поперёк половины детали: от бокового шва до бокового шва. */
-function across(canvas: PatternCanvas, distance: number): PatternPoint[] {
-  const half = canvas.quarter(distance)
-  return [
-    [-half, distance],
-    [half, distance],
-  ]
-}
-
-/** Цвет пуговицы или молнии по ткани в этой точке. */
-function colorAt(path: SurfacePoint[]): Rgb {
-  return (path[0] as SurfacePoint).color
-}
 
 /** Рубашка: планка с пуговицами, стойка воротника, кокетка на спинке. */
 function addShirtFront(buffer: TrimBuffer, mesh: MeshData): void {
@@ -78,10 +39,7 @@ function addShirtFront(buffer: TrimBuffer, mesh: MeshData): void {
   }
   // Пуговицы: первая у воротника, дальше через 9 см до низа.
   for (let distance = 2; distance < length - 5; distance += distance === 2 ? 6 : 9) {
-    const [point] = patternPath(canvas, canvas.front, [
-      [0, distance],
-      [0, distance],
-    ])
+    const [point] = patternPath(canvas, canvas.front, vertical(0, distance, distance))
     if (point)
       addButton(buffer, point, 0.55, tint(point.color, point.color[0] < 0.5 ? 0.45 : -0.12))
   }
@@ -92,59 +50,60 @@ function addShirtFront(buffer: TrimBuffer, mesh: MeshData): void {
   addLine(buffer, patternPath(canvas, canvas.back, across(canvas, 12.5)), stitchLine(false))
 }
 
-/** Манжета у края рукава: шов манжеты и строчки по ней. */
-function addCuff(buffer: TrimBuffer, mesh: MeshData, heightCm: number): void {
+/**
+ * Накладные карманы по контурам spec: край кармана (шов) и отстрочка внутри. Над входом
+ * кармана с клапаном — клапан: шов, строчка и пуговица на острие.
+ */
+function addPocketLines(buffer: TrimBuffer, mesh: MeshData, spec: PocketSpec): void {
   if (!mesh.layout) return
-  const canvas = patternCanvas(mesh, mesh.layout, 'bottom')
-  addLine(buffer, patternPath(canvas, canvas.front, around(canvas, heightCm), false), SEAM_LINE)
-  addLine(
-    buffer,
-    patternPath(canvas, canvas.front, around(canvas, heightCm - 0.5), false),
-    stitchLine(false),
-  )
-}
-
-/** Замкнутая линия по окружности на расстоянии distance от края (через переднюю середину). */
-function around(canvas: PatternCanvas, distance: number): PatternPoint[] {
-  const half = canvas.quarter(distance) * 2
-  return [
-    [-half, distance],
-    [half, distance],
-  ]
-}
-
-/** Полоски резинки: частые неглубокие бороздки вдоль высоты. */
-const RIB_LINE: LineStyle = {
-  ...SEAM_LINE,
-  widthCm: 0.09,
-  color: (fabric) => [fabric[0] * 0.8, fabric[1] * 0.8, fabric[2] * 0.8],
-}
-const RIB_STEP_CM = 0.55
-
-/** Резинка трикотажа у края: полоса heightCm с бороздками и шов над ней. */
-function addRib(buffer: TrimBuffer, mesh: MeshData, heightCm: number): void {
-  if (!mesh.layout) return
-  const canvas = patternCanvas(mesh, mesh.layout, 'bottom')
-  const half = canvas.quarter(heightCm / 2) * 2
-  for (let offset = -half; offset < half; offset += RIB_STEP_CM) {
-    addLine(
-      buffer,
-      patternPath(canvas, canvas.front, vertical(offset, 0.2, heightCm - 0.2)),
-      RIB_LINE,
-    )
+  const canvas = patternCanvas(mesh, mesh.layout, spec.edge)
+  for (const outline of spec.outlines) {
+    addLine(buffer, patternPath(canvas, canvas.front, outline.points, true), SEAM_LINE)
+    const stitched = insetOutline(outline.points, 0.5)
+    addLine(buffer, patternPath(canvas, canvas.front, stitched, true), stitchLine(false))
+    if (spec.flaps) addFlap(buffer, mesh, outline.points)
   }
-  addLine(buffer, patternPath(canvas, canvas.front, around(canvas, heightCm), false), SEAM_LINE)
 }
 
-/** Худи: карман-кенгуру спереди и шнурки капюшона у горловины (только если есть капюшон). */
-function addHoodieFront(buffer: TrimBuffer, mesh: MeshData, hooded: boolean): void {
+/** Клапан над верхом кармана: острый низ, строчка и пуговица на острие. */
+function addFlap(buffer: TrimBuffer, mesh: MeshData, points: PocketSpec['outlines'][0]['points']) {
   if (!mesh.layout) return
-  const bottom = patternCanvas(mesh, mesh.layout, 'bottom')
-  // Объём кармана — в pocket.ts; здесь шов по контуру и отстрочка.
-  addLine(buffer, patternPath(bottom, bottom.front, kangarooPocket(0), true), SEAM_LINE)
-  addLine(buffer, patternPath(bottom, bottom.front, kangarooPocket(0.5), true), stitchLine(false))
-  addRib(buffer, mesh, 6)
-  if (!hooded) return
+  const canvas = patternCanvas(mesh, mesh.layout, 'top')
+  // Верх кармана — по крайним точкам контура: у зеркального кармана порядок точек другой.
+  const top = Math.min(...points.map((point) => point[1]))
+  const left = [Math.min(...points.map((point) => point[0])), top] as const
+  const right = [Math.max(...points.map((point) => point[0])), top] as const
+  const middle = (left[0] + right[0]) / 2
+  const flap = (inset: number) =>
+    [
+      [left[0] - 0.3 + inset, left[1] - 0.6 + inset],
+      [right[0] + 0.3 - inset, right[1] - 0.6 + inset],
+      [right[0] + 0.3 - inset, left[1] + 3.2 - inset],
+      [middle, left[1] + 4.8 - inset * 1.4],
+      [left[0] - 0.3 + inset, left[1] + 3.2 - inset],
+    ] as Array<readonly [number, number]>
+  addLine(buffer, patternPath(canvas, canvas.front, flap(0), true), {
+    ...SEAM_LINE,
+    widthCm: 0.18,
+  })
+  addLine(buffer, patternPath(canvas, canvas.front, flap(0.45), true), stitchLine(false))
+  const [tip] = patternPath(canvas, canvas.front, vertical(middle, left[1] + 3.8, left[1] + 3.8))
+  if (tip) addButton(buffer, tip, 0.5, tint(tip.color, tip.color[0] < 0.5 ? 0.45 : -0.3))
+}
+
+/** Детали рубашки по частям: перед — планка, пуговицы и карманы, рукава — манжеты. */
+function shirtDetails(pockets: PocketSpec | null): GarmentExtras {
+  return (buffer, part, mesh) => {
+    if (part.kind === 'torso') {
+      addShirtFront(buffer, mesh)
+      if (pockets) addPocketLines(buffer, mesh, pockets)
+    } else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addCuff(buffer, mesh, 6)
+  }
+}
+
+/** Шнурки капюшона у горловины: две трубки с наконечниками. */
+function addHoodCords(buffer: TrimBuffer, mesh: MeshData): void {
+  if (!mesh.layout) return
   const top = patternCanvas(mesh, mesh.layout, 'top')
   for (const side of [-1, 1]) {
     const cord = patternPath(
@@ -158,58 +117,28 @@ function addHoodieFront(buffer: TrimBuffer, mesh: MeshData, hooded: boolean): vo
   }
 }
 
-/** Цвет металла молнии (sRGB). */
-const ZIP_METAL: Rgb = [0.66, 0.66, 0.68]
-
-/** Куртка: молния по середине переда с тесьмой, зубцами, бегунком и отстрочкой. */
-function addJacketZip(buffer: TrimBuffer, mesh: MeshData): void {
-  if (!mesh.layout) return
-  const canvas = patternCanvas(mesh, mesh.layout, 'top')
-  const length = frontLength(canvas)
-  const line = vertical(0, 0.5, length - 0.5)
-  const tape: LineStyle = {
-    ...SEAM_LINE,
-    widthCm: 1.2,
-    liftCm: 0.06,
-    color: (fabric) => tint(fabric, -0.55),
-  }
-  const teeth: LineStyle = {
-    widthCm: 0.55,
-    dashCm: 0.2,
-    gapCm: 0.12,
-    liftCm: 0.12,
-    color: () => ZIP_METAL,
-  }
-  addLine(buffer, patternPath(canvas, canvas.front, line), tape)
-  addLine(buffer, patternPath(canvas, canvas.front, line), teeth)
-  const puller: LineStyle = {
-    widthCm: 0.9,
-    dashCm: Infinity,
-    gapCm: 0,
-    liftCm: 0.25,
-    color: () => ZIP_METAL,
-  }
-  addLine(buffer, patternPath(canvas, canvas.front, vertical(0, 1.2, 4.2)), puller)
-  for (const side of [-1, 1]) {
-    addLine(
-      buffer,
-      patternPath(canvas, canvas.front, vertical(side * 1.3, 0.4, length - 0.4)),
-      stitchLine(false),
-    )
-  }
-}
-
-/** Детали рубашки по частям: перед — планка и пуговицы, рукава — манжеты. */
-const shirtDetails: GarmentExtras = (buffer, part, mesh) => {
-  if (part.kind === 'torso') addShirtFront(buffer, mesh)
-  else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addCuff(buffer, mesh, 6)
-}
-
-/** Детали худи: карман, резинка низа и шнурки на туловище, резинка на манжетах. */
-function hoodieDetails(hooded: boolean): GarmentExtras {
+/**
+ * Детали худи, толстовки, свитшота или кардигана: застёжка и карманы по названию,
+ * резинка низа и манжет; шнурки — только у капюшона без молнии (у молнии шнурки
+ * разведены по бокам и на ткани почти не видны, поэтому не рисуются).
+ */
+function hoodieDetails(hooded: boolean, details: TitleDetails): GarmentExtras {
+  const pockets = pocketSpecFor(details.pocket)
   return (buffer, part, mesh) => {
-    if (part.kind === 'torso') addHoodieFront(buffer, mesh, hooded)
-    else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addRib(buffer, mesh, 5)
+    if (part.kind === 'torso') {
+      addRib(buffer, mesh, 6)
+      addClosure(buffer, mesh, details.closure)
+      if (pockets) addPocketLines(buffer, mesh, pockets)
+      if (hooded && details.closure === 'none') addHoodCords(buffer, mesh)
+    } else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addRib(buffer, mesh, 5)
+  }
+}
+
+/** Детали куртки: молния или кнопки и манжеты. */
+function jacketDetails(details: TitleDetails): GarmentExtras {
+  return (buffer, part, mesh) => {
+    if (part.kind === 'torso') addClosure(buffer, mesh, details.closure)
+    else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addCuff(buffer, mesh, 5)
   }
 }
 
@@ -220,18 +149,9 @@ function addTailoredFront(buffer: TrimBuffer, mesh: MeshData): void {
   const length = frontLength(canvas)
   addLine(buffer, patternPath(canvas, canvas.front, vertical(0, 0.4, length - 0.4)), SEAM_LINE)
   for (const distance of [length * 0.45, length * 0.62]) {
-    const [point] = patternPath(canvas, canvas.front, [
-      [1.6, distance],
-      [1.6, distance],
-    ])
+    const [point] = patternPath(canvas, canvas.front, vertical(1.6, distance, distance))
     if (point) addButton(buffer, point, 0.9, tint(point.color, -0.4))
   }
-}
-
-/** Детали куртки: молния и манжеты. */
-const jacketDetails: GarmentExtras = (buffer, part, mesh) => {
-  if (part.kind === 'torso') addJacketZip(buffer, mesh)
-  else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addCuff(buffer, mesh, 5)
 }
 
 /** Детали пиджака: застёжка на пуговицы, рукава без манжет. */
@@ -242,15 +162,26 @@ const tailoredDetails: GarmentExtras = (buffer, part, mesh) => {
 /** Пиджаки и жакеты в категории курток узнаются по названию товара. */
 const TAILORED_TITLE = /жакет|пиджак|блейзер|blazer/i
 
-/** Особые детали вещи; у остальных категорий только общие швы и строчка. */
-export function garmentExtrasFor(category: Category, title = ''): GarmentExtras | undefined {
+/** Детали по категории; у остальных категорий только общие швы и строчка. */
+function categoryExtras(category: Category, title: string, details: TitleDetails) {
   if (category === 'jacket' && TAILORED_TITLE.test(title)) return tailoredDetails
   const byCategory: Partial<Record<Category, GarmentExtras>> = {
     jeans: addJeansDetails,
-    shirt: shirtDetails,
-    // Шнурки бывают только у капюшона: у свитшота и олимпийки их нет.
-    hoodie: hoodieDetails(collarKindFor(category, title) === 'hood'),
-    jacket: jacketDetails,
+    shirt: shirtDetails(pocketSpecFor(details.pocket)),
+    hoodie: hoodieDetails(collarKindFor(category, title) === 'hood', details),
+    jacket: jacketDetails(details),
   }
   return byCategory[category]
+}
+
+/** Особые детали вещи; undefined — только общие швы и строчка. */
+export function garmentExtrasFor(category: Category, title = ''): GarmentExtras | undefined {
+  const details = titleDetailsFor(category, title)
+  const base = categoryExtras(category, title, details)
+  const sides = details.stripe !== null || details.elasticWaist || details.cuffedLegs
+  if (!sides) return base
+  return (buffer, part, mesh) => {
+    base?.(buffer, part, mesh)
+    addSideDetails(buffer, part, mesh, details)
+  }
 }
