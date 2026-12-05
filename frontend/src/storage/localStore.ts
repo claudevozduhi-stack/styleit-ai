@@ -1,6 +1,11 @@
 // Единственная точка доступа к localStorage.
 // Все данные пользователя живут только здесь, на его устройстве, и не уходят на сервер на хранение.
 import { DEFAULT_SKIN_TONE, isSkinTone, type SkinTone } from '../features/fitting/skinTone'
+import {
+  DEFAULT_LOCATION,
+  isFittingLocation,
+  type FittingLocation,
+} from '../features/fitting/locations'
 import type { Capsule, ColorAnalysis } from '../types/analysis'
 import { MEASUREMENT_LIMITS, type Measurements } from '../types/body'
 
@@ -11,6 +16,7 @@ const COLOR_TYPE_KEY = `${PREFIX}color-type`
 const CAPSULE_KEY = `${PREFIX}capsule`
 const CLIENT_ID_KEY = `${PREFIX}client-id`
 const SKIN_TONE_KEY = `${PREFIX}skin-tone`
+const FITTING_LOCATION_KEY = `${PREFIX}fitting-location`
 
 /** Безопасно читает значение: в приватном режиме или при запрете хранилища вернёт null. */
 function readRaw(key: string): string | null {
@@ -118,6 +124,15 @@ export function saveSkinTone(tone: SkinTone): boolean {
   return writeRaw(SKIN_TONE_KEY, JSON.stringify(tone))
 }
 
+/** Выбранная локация примерки; если её нет или она повреждена — студия. */
+export function loadFittingLocation(): FittingLocation {
+  return readJson(FITTING_LOCATION_KEY, isFittingLocation) ?? DEFAULT_LOCATION
+}
+
+export function saveFittingLocation(location: FittingLocation): boolean {
+  return writeRaw(FITTING_LOCATION_KEY, JSON.stringify(location))
+}
+
 /**
  * Анонимный ID браузера для суточного лимита. Случайный UUID, не связан с личностью.
  * Если хранилище недоступно, ID живёт до закрытия вкладки.
@@ -131,7 +146,7 @@ export function getClientId(): string {
   return sessionClientId
 }
 
-/** Удаляет все данные StyleIt из браузера: мерки, цветотип, образы, настройки манекена. */
+/** Удаляет все данные StyleIt из браузера: мерки, цветотип, образы, тон кожи и локацию примерки. */
 export function clearAllUserData(): void {
   try {
     const keys: string[] = []

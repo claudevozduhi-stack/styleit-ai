@@ -27,8 +27,10 @@ import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
 import { bodyMeshes, outfitSceneData } from './scene'
 import { CM_TO_M } from './studio'
+import { loadLocationAssets, type LocationAssets } from './locationAssets'
+import { LocationBackdrop, LocationEnvironment, LocationSun } from './LocationMeshes'
+import { LOCATIONS, locationQueryKey, type FittingLocation, type PanoramaLook } from './locations'
 
-/** Сантиметры модели → метры сцены. */
 /** Цвет за пределами циклорамы — как верх её стены. */
 const BACKGROUND_HEX = '#f4f1ec'
 /** Циклорама чуть ниже плоскости теней, чтобы они не мерцали на ней (см). */
@@ -36,6 +38,9 @@ const BACKDROP_DROP_CM = 0.1
 /** Высота точки обзора (доля роста) и расстояние камеры (м). */
 const CAMERA_TARGET_SHARE = 0.5
 const CAMERA_DISTANCE_M = 2.75
+/** Плоскость, принимающая тень фигуры (радиус, м), и плотность тени в студии. */
+const SHADOW_FLOOR_RADIUS_M = 1.5
+const STUDIO_SHADOW_OPACITY = 0.18
 
 export interface FittingSceneProps {
   measurements: Measurements
@@ -44,6 +49,8 @@ export interface FittingSceneProps {
   colorMode: ColorMode
   /** Тон кожи. */
   skinTone: SkinTone
+  /** Где стоит фигура: студия, улица, лофт или парк. */
+  location: FittingLocation
 }
 
 /** Белые вершины тела: цвет кожи задаёт материал, вершины несут только затенение впадин. */
@@ -129,6 +136,26 @@ function StudioLights({ height }: { height: number }) {
 }
 
 /**
+ * Панорама выбранной локации. Пока файлы грузятся или если загрузка не удалась, сцена
+ * остаётся в студии; состояние загрузки и ошибку показывает LocationSwitch по тому же ключу.
+ */
+function useLocationPlace(
+  location: FittingLocation,
+): { assets: LocationAssets; look: PanoramaLook } | null {
+  const look = LOCATIONS[location].panorama
+  const assets = useQuery({
+    queryKey: locationQueryKey(location),
+    queryFn: () => loadLocationAssets(look as PanoramaLook),
+    enabled: look !== null,
+    staleTime: Infinity,
+    // Текстуры живут, пока открыта страница: повторный выбор локации не грузит их заново.
+    gcTime: Infinity,
+    retry: 1,
+  })
+  return look && assets.data ? { assets: assets.data, look } : null
+}
+
+/**
  * Модель тела, его сетки и глаза: подогнанное тело MakeHuman, если модель загружена,
  * иначе процедурная фигура без лица и глаз.
  */
@@ -160,7 +187,8 @@ function sceneBody(
  * Стопы стоят прямо на полу.
  */
 export default function FittingScene(props: FittingSceneProps) {
-  const { measurements, garments, colorMode, skinTone } = props
+  const { measurements, garments, colorMode, skinTone, location } = props
+  const place = useLocationPlace(location)
   const human = useQuery({
     queryKey: ['human-model'],
     queryFn: () => loadHumanModel(),
@@ -201,14 +229,24 @@ export default function FittingScene(props: FittingSceneProps) {
       dpr={[1, 2]}
     >
       <color attach="background" args={[BACKGROUND_HEX]} />
-      <StudioEnvironment />
-      <StudioLights height={heightM} />
-      <group scale={CM_TO_M} position={[0, -BACKDROP_DROP_CM * CM_TO_M, 0]}>
-        <Cyclorama />
-      </group>
+      {place ? (
+        <>
+          <LocationBackdrop assets={place.assets} look={place.look} />
+          <LocationEnvironment assets={place.assets} look={place.look} />
+          <LocationSun look={place.look} />
+        </>
+      ) : (
+        <>
+          <StudioEnvironment />
+          <StudioLights height={heightM} />
+          <group scale={CM_TO_M} position={[0, -BACKDROP_DROP_CM * CM_TO_M, 0]}>
+            <Cyclorama />
+          </group>
+        </>
+      )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[1.5, 64]} />
-        <shadowMaterial opacity={0.18} />
+        <circleGeometry args={[SHADOW_FLOOR_RADIUS_M, 64]} />
+        <shadowMaterial opacity={place?.look.shadowOpacity ?? STUDIO_SHADOW_OPACITY} />
       </mesh>
       <group scale={CM_TO_M}>
         <FloorShadow casters={casters} />

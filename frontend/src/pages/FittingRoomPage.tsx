@@ -7,6 +7,8 @@ import { EmptyState, PageHeader } from '../components/PageHeader'
 import { FitPanel } from '../features/fitting/FitPanel'
 import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
 import { useSkinTone } from '../features/fitting/useSkinTone'
+import { LocationSwitch } from '../features/fitting/LocationSwitch'
+import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { ColorMode } from '../features/fitting/garment'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
@@ -44,6 +46,7 @@ export function FittingRoomPage() {
   const [picked, setPicked] = useState<SizeOption | null>(null)
   const [colorMode, setColorMode] = useState<ColorMode>('fit')
   const [skinTone, setSkinTone] = useSkinTone()
+  const [location, setLocation] = useFittingLocation()
 
   const query = useQuery({
     queryKey: ['size', productId, measurements],
@@ -98,8 +101,10 @@ export function FittingRoomPage() {
               garments={garments}
               colorMode={colorMode}
               skinTone={skinTone}
+              location={location}
             />
           </Suspense>
+          <LocationSwitch location={location} onChange={setLocation} />
           <SkinToneSwitch tone={skinTone} onChange={setSkinTone} />
         </div>
         <FitPanel

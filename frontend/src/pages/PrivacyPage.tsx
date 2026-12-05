@@ -13,7 +13,8 @@ export function PrivacyPage() {
       <ul className="divide-y divide-line border-y border-line text-lg leading-relaxed">
         <li className="py-5">Регистрации нет: мы не знаем ваше имя, e-mail или телефон.</li>
         <li className="py-5">
-          Мерки, сохранённые образы и тон кожи 3D-фигуры хранятся только в этом браузере.
+          Мерки, сохранённые образы, тон кожи 3D-фигуры и локация примерки хранятся только в этом
+          браузере.
         </li>
         <li className="py-5">
           Для расчёта мерки передаются на сервер обезличенными числами и нигде не сохраняются.

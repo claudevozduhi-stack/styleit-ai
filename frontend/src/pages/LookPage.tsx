@@ -11,6 +11,8 @@ import { ColorModeSwitch, SizeSwitcher, TightWarning } from '../features/fitting
 import type { ColorMode } from '../features/fitting/garment'
 import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
 import { useSkinTone } from '../features/fitting/useSkinTone'
+import { LocationSwitch } from '../features/fitting/LocationSwitch'
+import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadColorType, loadMeasurements } from '../storage/localStore'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
@@ -64,6 +66,7 @@ export function LookPage() {
   const [picked, setPicked] = useState<Record<number, SizeOption>>({})
   const [colorMode, setColorMode] = useState<ColorMode>('product')
   const [skinTone, setSkinTone] = useSkinTone()
+  const [location, setLocation] = useFittingLocation()
   const sizes = useOutfitSizes(outfit, measurements)
   // Переход с карточки внизу капсулы: открываем образ сверху, с 3D-фигуры.
   // Фигурные скобки обязательны: в новых браузерах scrollTo возвращает Promise, а React
@@ -124,11 +127,13 @@ export function LookPage() {
                 garments={garments}
                 colorMode={colorMode}
                 skinTone={skinTone}
+                location={location}
               />
             </Suspense>
           ) : (
             <p className="p-6 text-sm text-stone">Считаем посадку…</p>
           )}
+          <LocationSwitch location={location} onChange={setLocation} />
           <SkinToneSwitch tone={skinTone} onChange={setSkinTone} />
         </div>
         <div className="space-y-6">
