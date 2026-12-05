@@ -10,8 +10,9 @@ interface SwatchProps {
 
 /** Цветной кружок; если передан onClick — кнопка выбора. */
 export function Swatch({ color, label, selected = false, onClick, size = 'md' }: SwatchProps) {
-  const dimension = size === 'sm' ? 'h-6 w-6' : 'h-10 w-10'
-  const ring = selected ? 'ring-2 ring-brand ring-offset-2' : 'ring-1 ring-neutral-300'
+  const dimension = size === 'sm' ? 'h-6 w-6' : 'h-11 w-11'
+  // Выбранный образец — чёрное кольцо с отступом, остальные — тонкая светлая обводка.
+  const ring = selected ? 'ring-[1.5px] ring-ink ring-offset-[3px]' : 'ring-1 ring-black/10'
   const style = { backgroundColor: color }
   if (!onClick) {
     return (
@@ -30,7 +31,7 @@ export function Swatch({ color, label, selected = false, onClick, size = 'md' }:
       aria-label={label}
       aria-pressed={selected}
       onClick={onClick}
-      className={`rounded-full ${dimension} ${ring}`}
+      className={`rounded-full ${dimension} ${ring} transition duration-300 hover:scale-110`}
       style={style}
     />
   )

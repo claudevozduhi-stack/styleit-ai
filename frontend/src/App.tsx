@@ -1,6 +1,7 @@
 // Корневой компонент: маршруты приложения.
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { EmptyState } from './components/PageHeader'
 import { CapsulePage } from './pages/CapsulePage'
 import { ColorTypePage } from './pages/ColorTypePage'
 import { FittingRoomPage } from './pages/FittingRoomPage'
@@ -23,7 +24,17 @@ export default function App() {
         <Route path="/fitting/:productId" element={<FittingRoomPage />} />
         <Route path="/looks/:outfitId" element={<LookPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="*" element={<p>Страница не найдена.</p>} />
+        <Route
+          path="*"
+          element={
+            <EmptyState>
+              Страница не найдена.{' '}
+              <Link to="/" className="link-underline">
+                На главную
+              </Link>
+            </EmptyState>
+          }
+        />
       </Routes>
     </Layout>
   )
