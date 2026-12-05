@@ -6,7 +6,6 @@ export type Confidence = 'high' | 'medium' | 'low'
 export type Fit = 'loose' | 'good' | 'tight'
 export type BodyZone = 'chest' | 'waist' | 'hips' | 'height'
 export type Occasion = 'everyday' | 'work' | 'study' | 'date' | 'party' | 'travel'
-export type Undertone = 'warm' | 'cool' | 'neutral'
 export type ColorSeason = 'spring' | 'summer' | 'autumn' | 'winter'
 
 /** Мерки в формате API бэкенда (snake_case). */
@@ -21,8 +20,8 @@ export interface MeasurementsApi {
   inseam_cm?: number
 }
 
+/** Запрос цветотипа. Подтон не передаём: сервер оценивает его по волосам и глазам. */
 export interface ColorAnalysisRequest {
-  undertone: Undertone
   skin_hex: string
   hair_hex: string
   eye_hex: string

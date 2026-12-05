@@ -59,6 +59,15 @@ def test_color_analysis(client: TestClient) -> None:
     assert response.json()["season"] == "winter"
 
 
+def test_color_analysis_without_undertone(client: TestClient) -> None:
+    """Анкета больше не спрашивает подтон: сервер оценивает его по волосам и глазам."""
+    body = {"skin_hex": "#f1d3c2", "hair_hex": "#b5532d", "eye_hex": "#5f7a4a"}
+    response = client.post("/analysis/color", json=body)
+    assert response.status_code == 200
+    assert response.json()["season"] == "spring"
+    assert response.json()["explanation"].startswith("Тёплый подтон")
+
+
 def test_color_analysis_rejects_bad_hex(client: TestClient) -> None:
     body = {"undertone": "cool", "skin_hex": "red", "hair_hex": "#1b1612", "eye_hex": "#4a6b8a"}
     assert client.post("/analysis/color", json=body).status_code == 422

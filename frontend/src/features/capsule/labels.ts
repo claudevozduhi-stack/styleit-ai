@@ -1,5 +1,5 @@
 // Русские подписи значений справочников и форматирование цены.
-import type { Occasion, Undertone } from '../../types/analysis'
+import type { Occasion } from '../../types/analysis'
 import type { Category, Style } from '../../types/catalog'
 
 export const STYLE_LABELS: Record<Style, string> = {
@@ -17,12 +17,6 @@ export const OCCASION_LABELS: Record<Occasion, string> = {
   date: 'Свидание',
   party: 'Вечеринка',
   travel: 'Путешествие',
-}
-
-export const UNDERTONE_LABELS: Record<Undertone, string> = {
-  warm: 'Вены зеленоватые (тёплый)',
-  cool: 'Вены синие или фиолетовые (холодный)',
-  neutral: 'Не понятно (нейтральный)',
 }
 
 /** Формат цены в тенге: 12 990 ₸. */
