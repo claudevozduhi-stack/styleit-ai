@@ -7,13 +7,16 @@ interface SkinToneSwitchProps {
   onChange: (tone: SkinTone) => void
 }
 
-/** Кружки тона кожи в углу сцены, от светлого к тёмному. */
+/**
+ * Кружки тона кожи в углу сцены, от светлого к тёмному. На телефоне — столбиком у правого
+ * края: в строку пять кружков закрывали бы лицо фигуры.
+ */
 export function SkinToneSwitch({ tone, onChange }: SkinToneSwitchProps) {
   return (
     <div
       role="group"
       aria-label="Тон кожи"
-      className="absolute top-4 right-4 flex gap-2.5 rounded-full border border-line bg-white/90 px-3 py-2 backdrop-blur"
+      className="absolute top-4 right-4 flex flex-col gap-2.5 rounded-full border border-line bg-white/90 px-2 py-3 backdrop-blur sm:flex-row sm:px-3 sm:py-2"
     >
       {SKIN_TONE_ORDER.map((option) => (
         <Swatch
