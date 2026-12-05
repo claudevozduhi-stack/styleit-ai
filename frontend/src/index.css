@@ -111,7 +111,31 @@ body {
   animation: rise 0.8s var(--ease-soft) both;
 }
 
+/* Вещи на вешалке слегка покачиваются вокруг крючка; при наведении — сильнее. */
+@keyframes sway {
+  from {
+    transform: rotate(-1.1deg);
+  }
+  to {
+    transform: rotate(1.1deg);
+  }
+}
+
+.hanging-garment {
+  transform-origin: 50% 0;
+  animation: sway 5.5s ease-in-out var(--sway-delay, 0s) infinite alternate;
+  transition: filter 0.4s;
+}
+
+.hanging-garment:hover {
+  animation-duration: 1.4s;
+  filter: brightness(1.06);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hanging-garment {
+    animation: none;
+  }
   html {
     scroll-behavior: auto;
   }
