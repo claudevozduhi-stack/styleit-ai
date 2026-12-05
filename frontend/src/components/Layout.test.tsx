@@ -47,15 +47,13 @@ describe('Layout', () => {
     )
   })
 
-  it('«Цветотип» — отдельная кнопка в шапке, а не пункт списка меню', () => {
+  it('цветотипа нет ни в шапке, ни в меню: он появляется панелью на шагах', () => {
     renderLayout()
     const nav = screen.getByRole('navigation', { name: 'Основное меню' })
-    const button = within(nav).getByRole('link', { name: 'Цветотип' })
-    expect(button).toHaveAttribute('href', '/color-type')
-    expect(button.closest('li')).toBeNull()
+    expect(within(nav).queryByRole('link', { name: /Цветотип/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Открыть меню' }))
     const menu = document.getElementById('mobile-menu') as HTMLElement
-    expect(within(menu).queryByRole('link', { name: 'Цветотип' })).toBeNull()
+    expect(within(menu).queryByRole('link', { name: /Цветотип/ })).toBeNull()
   })
 
   it('кнопка «Поддержка» в шапке ведёт на страницу помощи', () => {

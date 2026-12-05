@@ -1,19 +1,18 @@
 // Общий каркас страниц: шапка с навигацией, мобильное меню, область контента и подвал.
-import { LifeBuoy, Menu, Palette, Ruler, ShoppingBag, X } from 'lucide-react'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { LifeBuoy, Menu, Ruler, ShoppingBag, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
+/**
+ * Пункты меню. Цветотипа здесь нет: он появляется панелью там, где нужен для подбора
+ * (после мерок и на шаге «Стиль», components/ColorTypePanel.tsx).
+ */
 const NAV_ITEMS = [
   { to: '/measurements', label: 'Мерки' },
-  { to: '/color-type', label: 'Цветотип' },
   { to: '/style', label: 'Стиль' },
   { to: '/capsule', label: 'Капсула' },
   { to: '/privacy', label: 'Приватность' },
 ] as const
-
-/** Адрес страницы цветотипа: в шапке у неё своя кнопка, поэтому в списке меню её нет. */
-const COLOR_TYPE_PATH = '/color-type'
-const MENU_ITEMS = NAV_ITEMS.filter((item) => item.to !== COLOR_TYPE_PATH)
 
 /** Класс пункта меню: активный — чёрный с тонкой линией снизу, остальные — серые. */
 function navClass({ isActive }: { isActive: boolean }) {
@@ -38,8 +37,7 @@ function Wordmark() {
 
 /**
  * Иконки быстрого доступа к своим данным: мерки (профиль) и капсула (подборка вещей).
- * Только на широком экране: на узком место занимают «Цветотип» и «Поддержка», а мерки
- * и капсула есть в меню.
+ * Только на широком экране: на узком мерки и капсула есть в меню.
  */
 function QuickIcons() {
   const iconLink =
@@ -57,46 +55,7 @@ function QuickIcons() {
 }
 
 /**
- * Кнопка «Цветотип» в шапке: чёрная «таблетка» с иконкой палитры и тремя кружками-оттенками,
- * которые раскрываются веером при наведении. На странице цветотипа кнопка светлая с рамкой —
- * так видно, где вы сейчас.
- */
-function ColorTypeButton() {
-  return (
-    <NavLink
-      to={COLOR_TYPE_PATH}
-      className={({ isActive }) =>
-        `group inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[13px] font-medium tracking-wide whitespace-nowrap transition duration-300 ease-(--ease-soft) active:scale-[0.97] sm:px-4 ${
-          isActive
-            ? 'border-ink bg-white text-ink'
-            : 'border-ink bg-ink text-white hover:bg-graphite hover:shadow-[0_6px_20px_-8px_rgba(0,0,0,0.45)]'
-        }`
-      }
-    >
-      <Palette className="h-4 w-4" strokeWidth={1.7} aria-hidden />
-      {/* На самом узком телефоне остаётся иконка; подпись читают экранные дикторы. */}
-      <span className="max-[359px]:sr-only">Цветотип</span>
-      <span aria-hidden className="hidden items-center sm:flex">
-        {['#e3b99a', '#8a6a3a', '#4a6b8a'].map((hex, index) => (
-          <span
-            key={hex}
-            className="h-2.5 w-2.5 rounded-full ring-[1.5px] ring-white/90 transition-transform duration-300 ease-(--ease-soft) group-hover:translate-x-(--spread)"
-            style={
-              {
-                backgroundColor: hex,
-                marginLeft: index === 0 ? 0 : -4,
-                '--spread': `${index * 2}px`,
-              } as CSSProperties
-            }
-          />
-        ))}
-      </span>
-    </NavLink>
-  )
-}
-
-/**
- * Кнопка «Поддержка»: светлая «таблетка» с рамкой рядом с «Цветотипом». На узких экранах
+ * Кнопка «Поддержка»: светлая «таблетка» с рамкой. На узких экранах
  * остаётся только круглая иконка спасательного круга, чтобы шапка не переполнялась.
  */
 function SupportButton() {
@@ -130,7 +89,7 @@ function Header() {
       >
         <Wordmark />
         <ul className="hidden items-center gap-8 lg:flex">
-          {MENU_ITEMS.map((item) => (
+          {NAV_ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink to={item.to} className={navClass}>
                 {item.label}
@@ -139,7 +98,6 @@ function Header() {
           ))}
         </ul>
         <div className="flex items-center gap-1 sm:gap-2">
-          <ColorTypeButton />
           <SupportButton />
           <QuickIcons />
           <button
@@ -163,7 +121,7 @@ function Header() {
           id="mobile-menu"
           className="animate-rise border-t border-line bg-white px-5 pt-2 pb-6 lg:hidden"
         >
-          {MENU_ITEMS.map((item) => (
+          {NAV_ITEMS.map((item) => (
             <li key={item.to} className="border-b border-line last:border-b-0">
               <NavLink
                 to={item.to}
@@ -199,7 +157,7 @@ function Footer() {
         <div className="space-y-3">
           <p className="text-[11px] tracking-[0.22em] text-white/40 uppercase">Сервис</p>
           <ul className="space-y-2 text-sm">
-            {NAV_ITEMS.slice(0, 4).map((item) => (
+            {NAV_ITEMS.slice(0, 3).map((item) => (
               <li key={item.to}>
                 <Link to={item.to} className="text-white/80 transition-colors hover:text-white">
                   {item.label}

@@ -4,6 +4,7 @@ import { ChevronDown, Loader2 } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, toApiMeasurements } from '../api/client'
+import { ColorTypePanel } from '../components/ColorTypePanel'
 import { EmptyState, PageHeader } from '../components/PageHeader'
 import { OCCASION_LABELS, STYLE_LABELS } from '../features/capsule/labels'
 import { getClientId, loadColorType, loadMeasurements, saveCapsule } from '../storage/localStore'
@@ -66,18 +67,13 @@ export function StylePage() {
 
   return (
     <section>
-      <PageHeader eyebrow="Шаг 03 · Стиль" title="Стиль, повод и бюджет">
-        {!colorType && (
-          <p>
-            Совет:{' '}
-            <Link to="/color-type" className="link-underline">
-              определите цветотип
-            </Link>
-            , чтобы ИИ подобрал подходящие вам цвета.
-          </p>
-        )}
-      </PageHeader>
+      <PageHeader eyebrow="Шаг 03 · Стиль" title="Стиль, повод и бюджет" />
       <form onSubmit={handleSubmit} noValidate className="max-w-3xl space-y-8">
+        {/* Здесь цвета нужны для подбора: без цветотипа — приглашение, с ним — сводка палитры. */}
+        <ColorTypePanel
+          colorType={colorType}
+          reason="ИИ подберёт капсулу в цветах, которые вам идут. Без цветотипа цвета будут нейтральными."
+        />
         <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
           <SelectField label="Стиль" value={style} onChange={(v) => setStyle(v as Style)}>
             {Object.entries(STYLE_LABELS).map(([value, label]) => (
