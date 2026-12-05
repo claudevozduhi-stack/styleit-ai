@@ -1,4 +1,4 @@
-// Страница образа: все вещи образа сразу на манекене по меркам, размеры и сумма.
+// Страница образа: все вещи образа сразу на 3D-фигуре по меркам, размеры и сумма.
 import { useQueries } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -9,8 +9,8 @@ import { formatKzt } from '../features/capsule/labels'
 import { findOutfit, type Outfit } from '../features/capsule/outfits'
 import { ColorModeSwitch, SizeSwitcher, TightWarning } from '../features/fitting/FitPanel'
 import type { ColorMode } from '../features/fitting/garment'
-import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
-import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
+import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
+import { useSkinTone } from '../features/fitting/useSkinTone'
 import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { SceneGarment } from '../features/fitting/layers'
@@ -65,10 +65,10 @@ export function LookPage() {
   const [outfit] = useState(() => loadOutfit(outfitId))
   const [picked, setPicked] = useState<Record<number, SizeOption>>({})
   const [colorMode, setColorMode] = useState<ColorMode>('product')
-  const [finish, setFinish] = useMannequinFinish()
+  const [skinTone, setSkinTone] = useSkinTone()
   const [location, setLocation] = useFittingLocation()
   const sizes = useOutfitSizes(outfit, measurements)
-  // Переход с карточки внизу капсулы: открываем образ сверху, с манекена.
+  // Переход с карточки внизу капсулы: открываем образ сверху, с 3D-фигуры.
   // Фигурные скобки обязательны: в новых браузерах scrollTo возвращает Promise, а React
   // принял бы его за функцию очистки эффекта и упал бы при уходе со страницы.
   useEffect(() => {
@@ -126,7 +126,7 @@ export function LookPage() {
                 measurements={measurements}
                 garments={garments}
                 colorMode={colorMode}
-                finish={finish}
+                skinTone={skinTone}
                 location={location}
               />
             </Suspense>
@@ -134,7 +134,7 @@ export function LookPage() {
             <p className="p-6 text-sm text-stone">Считаем посадку…</p>
           )}
           <LocationSwitch location={location} onChange={setLocation} />
-          <MannequinFinishSwitch finish={finish} onChange={setFinish} />
+          <SkinToneSwitch tone={skinTone} onChange={setSkinTone} />
         </div>
         <div className="space-y-6">
           <ColorModeSwitch colorMode={colorMode} onColorModeChange={setColorMode} />
@@ -168,8 +168,8 @@ export function LookPage() {
         ))}
       </ul>
       <p className="text-xs text-stone">
-        Манекен построен только из ваших мерок прямо в браузере. Вещи надеты слоями: низ, верх,
-        верхняя одежда. Вращайте манекен пальцем или мышью.
+        3D-фигура построена только из ваших мерок прямо в браузере. Вещи надеты слоями: низ, верх,
+        верхняя одежда. Вращайте фигуру пальцем или мышью.
       </p>
     </section>
   )

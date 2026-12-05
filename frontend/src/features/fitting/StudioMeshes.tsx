@@ -1,15 +1,13 @@
-// Сетки фотостудии для сцены примерочной: бесшовная циклорама и мягкие контактные тени
-// у стойки. Расчёты — в studio.ts и mannequinStand.ts.
+// Сетки фотостудии для сцены примерочной: бесшовная циклорама и мягкая контактная тень
+// стоп на полу. Расчёты — в studio.ts.
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, DoubleSide, LatheGeometry, Vector2 } from 'three'
 import type { MeshData } from '../avatar/loft'
 import { srgbToLinear } from './colors'
-import { STAND_BASE_THICKNESS_CM, STAND_ROD_RADIUS_CM, type StandLayout } from './mannequinStand'
 import {
   backdropShade,
   contactShadowGrid,
   cycloramaProfile,
-  ringPoints,
   type ContactShadowOptions,
 } from './studio'
 
@@ -79,64 +77,37 @@ export function ContactShadow({ points, options, height }: ContactShadowProps) {
   )
 }
 
-/** Контактная тень стоп и низа одежды на основании стойки (см). */
-const FEET_SHADOW = { cells: 96, softness: 1, reach: 4, strength: 0.4 } as const
-/** Тень-ободок на полу вокруг основания (см) и число точек по кромке. */
-const RIM_SHADOW = { margin: 18, cells: 96, softness: 1.2, reach: 3, strength: 0.4 } as const
-const RIM_POINTS = 180
-/** Высота точек тени штанги над основанием (см): тень у её низа мягкая и неширокая. */
-const ROD_SHADOW_HEIGHT_CM = 0.4
-/** Тени лежат чуть выше своей поверхности, чтобы не мерцать (см). */
+/**
+ * Контактная тень стоп и низа одежды на полу (см): квадрат вокруг центра сцены, точки
+ * выше reach тень не дают.
+ */
+const FLOOR_SHADOW: ContactShadowOptions = {
+  cells: 128,
+  softness: 1.4,
+  reach: 5,
+  strength: 0.5,
+  center: [0, 0],
+  halfSize: 45,
+}
+/** Тень лежит чуть выше пола, чтобы не мерцать (см). */
 const DECAL_LIFT_CM = 0.05
 
-/** Все вершины сеток тела и одежды — источники контактной тени. */
+/** Все вершины сеток тела и одежды у пола — источники контактной тени. */
 function shadowCasters(meshes: MeshData[]): Array<[number, number, number]> {
   const result: Array<[number, number, number]> = []
   for (const mesh of meshes) {
     for (let index = 0; index < mesh.positions.length; index += 3) {
       const y = mesh.positions[index + 1] as number
-      // Выше щиколотки тень на основание уже не падает: такие точки отбрасываются сразу.
-      if (y > FEET_SHADOW.reach) continue
+      // Выше щиколотки тень на пол уже не падает: такие точки отбрасываются сразу.
+      if (y > FLOOR_SHADOW.reach) continue
       result.push([mesh.positions[index] as number, y, mesh.positions[index + 2] as number])
     }
   }
   return result
 }
 
-/**
- * Мягкая студия у стойки: контактная тень стоп и низа одежды на основании и тень-ободок
- * на полу вокруг него. Координаты — сантиметры.
- */
-export function StandStudio({ stand, casters }: { stand: StandLayout; casters: MeshData[] }) {
-  const feet = useMemo(
-    () => [
-      ...shadowCasters(casters),
-      // Штанга тоже стоит на основании: кольцо точек у её низа.
-      ...ringPoints(
-        [stand.rodBottom[0], stand.rodBottom[2]],
-        STAND_ROD_RADIUS_CM,
-        ROD_SHADOW_HEIGHT_CM,
-        12,
-      ),
-    ],
-    [casters, stand],
-  )
-  const { feetOptions, rim, rimOptions } = useMemo(() => {
-    const center: [number, number] = [stand.baseCenter[0], stand.baseCenter[2]]
-    return {
-      feetOptions: { ...FEET_SHADOW, center, halfSize: stand.baseRadius },
-      rim: ringPoints(center, stand.baseRadius, STAND_BASE_THICKNESS_CM / 2, RIM_POINTS),
-      rimOptions: { ...RIM_SHADOW, center, halfSize: stand.baseRadius + RIM_SHADOW.margin },
-    } satisfies Record<string, unknown> & {
-      feetOptions: ContactShadowOptions
-      rimOptions: ContactShadowOptions
-    }
-  }, [stand])
-  const top = STAND_BASE_THICKNESS_CM
-  return (
-    <>
-      <ContactShadow points={rim} options={rimOptions} height={DECAL_LIFT_CM} />
-      <ContactShadow points={feet} options={feetOptions} height={top + DECAL_LIFT_CM} />
-    </>
-  )
+/** Мягкая тень там, где стопы и низ одежды почти касаются пола. Координаты — сантиметры. */
+export function FloorShadow({ casters }: { casters: MeshData[] }) {
+  const points = useMemo(() => shadowCasters(casters), [casters])
+  return <ContactShadow points={points} options={FLOOR_SHADOW} height={DECAL_LIFT_CM} />
 }

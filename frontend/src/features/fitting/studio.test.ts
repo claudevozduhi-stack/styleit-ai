@@ -5,7 +5,6 @@ import {
   backdropShade,
   contactShadowGrid,
   cycloramaProfile,
-  ringPoints,
   type ContactShadowOptions,
 } from './studio'
 
@@ -108,12 +107,5 @@ describe('контактная тень', () => {
     expect(
       (ab[1] as number) * (ac[0] as number) - (ab[0] as number) * (ac[1] as number),
     ).toBeGreaterThan(0)
-  })
-
-  it('точки кольца лежат на окружности', () => {
-    for (const point of ringPoints([3, -2], 10, 0.5, 16)) {
-      expect(Math.hypot(point[0] - 3, point[2] + 2)).toBeCloseTo(10, 6)
-      expect(point[1]).toBe(0.5)
-    }
   })
 })

@@ -1,9 +1,9 @@
 // Сетка анатомического тела для сцены: только вершины тела (без центров суставов),
-// сглаженные нормали, мягкое затенение впадин и разъёмные стыки манекена.
-// Чистые функции без three.js.
+// сглаженные нормали, мягкое затенение впадин (замена ambient occlusion) и области кожи
+// для шейдера. Чистые функции без three.js.
 import type { MeshData, Rgb } from './loft'
 import type { HumanModel } from './humanModel'
-import { seamAttributes, seamPlanes } from './mannequinSeams'
+import { NO_UNDERWEAR_CM } from './underwear'
 
 /** Нормали вершин: сумма нормалей прилегающих треугольников (с весом по площади). */
 export function vertexNormals(
@@ -50,8 +50,8 @@ export function vertexNormals(
   return normals
 }
 
-/** Насколько темнеет самая глубокая впадина (подмышка, ямка над ключицей, под грудью). */
-const CAVITY_DARKEN = 0.22
+/** Насколько темнеет самая глубокая впадина (подмышка, угол глаза, ноздри, ушная раковина). */
+const CAVITY_DARKEN = 0.3
 /** Глубина впадины (см) относительно размытой поверхности, при которой затемнение полное. */
 const CAVITY_FULL_CM = 0.35
 /** Сколько раз размыть оценку впадины по соседям: мелкие неровности сетки не видны. */
@@ -85,12 +85,14 @@ function blurOnce(values: Float32Array, neighbours: number[][], stride: number):
   return result
 }
 
+/** Глубина выпуклости (см), при которой кожа розовеет полностью (кончик носа, мочка уха). */
+const CONVEX_FULL_CM = 0.25
+
 /**
- * Яркость вершин (0..1) по впадинам тела: насколько среднее соседей лежит «над» вершиной
- * вдоль нормали. Во впадинах меньше рассеянного света — так у манекена видна форма:
- * ключицы, подмышки, линия под грудью, колени. Это дешёвая замена ambient occlusion.
+ * Глубина впадины в каждой вершине (см): насколько среднее соседей лежит «над» вершиной
+ * вдоль нормали. Плюс — впадина, минус — выпуклость (нос, уши, скулы, костяшки).
  */
-export function cavityShading(
+export function surfaceDepth(
   positions: Float32Array,
   indices: Uint32Array,
   normals: Float32Array,
@@ -102,7 +104,7 @@ export function cavityShading(
     positions.slice(0, count * 3),
   )
   // Размываются координаты: разница с исходной точкой вдоль нормали — глубина впадины.
-  let depth = new Float32Array(count)
+  const depth = new Float32Array(count)
   for (let vertex = 0; vertex < count; vertex += 1) {
     let along = 0
     for (let axis = 0; axis < 3; axis += 1) {
@@ -112,21 +114,62 @@ export function cavityShading(
     }
     depth[vertex] = along
   }
-  depth = blurOnce(depth, neighbours, 1)
+  return blurOnce(depth, neighbours, 1)
+}
+
+/**
+ * Яркость вершин (0..1) по впадинам: во впадинах меньше рассеянного света, поэтому видны
+ * ключицы, подмышки, углы глаз, ноздри и рельеф ушей. Дешёвая замена ambient occlusion.
+ */
+export function cavityShading(depth: Float32Array): Float32Array {
   return depth.map((value) => 1 - CAVITY_DARKEN * Math.min(Math.max(value / CAVITY_FULL_CM, 0), 1))
 }
 
 /**
- * Сетка подогнанного тела; positions — вершины после fitHuman (в см, с центрами суставов).
- * color умножается на затенение впадин; в сцене это белый, а цвет отделки манекена
- * задаёт материал, чтобы смена отделки не пересчитывала сетку.
+ * Атрибут кожи для шейдера, четыре числа на вершину: доли губ и кончиков пальцев из модели,
+ * выпуклость по глубине поверхности (0..1) и расстояние до края белья (см, плюс — внутри;
+ * avatar/underwear.ts).
  */
-export function humanMeshData(model: HumanModel, positions: Float32Array, color: Rgb): MeshData {
+export function skinAttributes(
+  model: HumanModel,
+  depth: Float32Array,
+  underwear: Float32Array | null,
+): Float32Array {
+  const count = model.vertexCount
+  const result = new Float32Array(count * 4)
+  for (let vertex = 0; vertex < count; vertex += 1) {
+    const convex = Math.min(Math.max(-(depth[vertex] as number) / CONVEX_FULL_CM, 0), 1)
+    result.set(
+      [
+        model.skinRegions[vertex * 2] as number,
+        model.skinRegions[vertex * 2 + 1] as number,
+        convex,
+        underwear ? (underwear[vertex] as number) : NO_UNDERWEAR_CM,
+      ],
+      vertex * 4,
+    )
+  }
+  return result
+}
+
+/**
+ * Сетка подогнанного тела; positions — вершины после fitHuman (в см, с центрами суставов).
+ * color умножается на затенение впадин; в сцене это белый, а тон кожи задаёт материал,
+ * чтобы смена тона не пересчитывала сетку. underwear — расстояния до края белья по
+ * вершинам (avatar/underwear.ts); null — без белья (только для тестов формы тела).
+ */
+export function humanMeshData(
+  model: HumanModel,
+  positions: Float32Array,
+  color: Rgb,
+  underwear: Float32Array | null = null,
+): MeshData {
   const count = model.vertexCount
   const body = positions.slice(0, count * 3)
   const indices = Uint32Array.from(model.indices)
   const normals = vertexNormals(body, indices, count)
-  const shade = cavityShading(body, indices, normals, count)
+  const depth = surfaceDepth(body, indices, normals, count)
+  const shade = cavityShading(depth)
   const colors = new Float32Array(count * 3)
   for (let vertex = 0; vertex < count; vertex += 1) {
     const light = shade[vertex] as number
@@ -136,9 +179,9 @@ export function humanMeshData(model: HumanModel, positions: Float32Array, color:
     positions: body,
     normals,
     colors,
-    // Фактуры у манекена нет, развёртка нужна только для единого формата сетки.
+    // Фактура кожи процедурная (шейдер), развёртка нужна только для единого формата сетки.
     uvs: new Float32Array(count * 2),
     indices,
-    seams: seamAttributes(model, positions, seamPlanes(model, positions)),
+    skin: skinAttributes(model, depth, underwear),
   }
 }

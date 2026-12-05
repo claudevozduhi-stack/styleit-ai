@@ -13,8 +13,10 @@
 | Базовая сетка тела (`3dobjs/base.obj`), морфы (`targets/macrodetails`, `targets/measure`) и веса скелета (`rigs/default_weights.mhw`) MakeHuman | MakeHuman Team и сообщество | CC0 1.0 Universal (public domain) | https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data |
 
 Из этих данных скрипт `tools/build_body_model.py` собирает `frontend/public/models/body-v1.*`:
-только тело (без глаз, зубов и волос), части тела, морфы пола, веса и обхватов, а также наш
-морф «манекен», который сглаживает лицо и соски.
+только тело (без зубов и волос), части тела, морфы пола, веса и обхватов, области кожи для
+шейдера (губы и кончики пальцев — по весам скелета), центры глаз и радиус глазного яблока
+(по вспомогательной сфере глаза MakeHuman). Сами глаза, кожа и брови рисуются нашим кодом
+без текстур.
 
 ## Текстуры тканей
 
@@ -34,6 +36,8 @@
 Pillow (MIT-CMU, https://github.com/python-pillow/Pillow) — только инструмент разработчика,
 в приложение не входит.
 
+Скрипт `tools/build_body_model.py` работает на чистом Python 3.12, без сторонних библиотек.
+
 ## Панорамы локаций примерки
 
 Панорамы HDRI Poly Haven, CC0 1.0 Universal (public domain): https://polyhaven.com/license.
@@ -47,11 +51,9 @@ Pillow (MIT-CMU, https://github.com/python-pillow/Pillow) — только ин�
 
 Скрипт делает из каждой панорамы фон JPG 4096×2048 и панораму света HDR 512×256
 (`frontend/public/locations/`, около 6,5 МБ на три локации; файлы грузятся только при
-выборе локации). Для сборки нужны numpy и Pillow — только инструменты разработчика.
-
-Скрипт `tools/build_body_model.py` (с модулями `tools/mannequin_*.py`) считает морф
-«витринный манекен» с помощью numpy (BSD-3-Clause, https://github.com/numpy/numpy) —
-тоже только инструмент разработчика, в приложение не входит.
+выборе локации). Для сборки нужны numpy (BSD-3-Clause, https://github.com/numpy/numpy) и
+Pillow (MIT-CMU, https://github.com/python-pillow/Pillow) — только инструменты разработчика,
+в приложение не входят.
 
 ## Бэкенд (Python)
 

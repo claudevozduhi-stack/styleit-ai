@@ -6,7 +6,6 @@ import { NO_FEATURES, outlineRadii, type Features } from './profile'
 import type { Section } from './sections'
 
 /** Цвет вершины в линейных долях 0..1. */
-import type { SeamAttributes } from './mannequinSeams'
 
 export type Rgb = readonly [number, number, number]
 
@@ -54,10 +53,11 @@ export interface MeshData {
    */
   cavity?: Float32Array
   /**
-   * Разъёмные стыки манекена: по три расстояния до плоскостей стыков (см) и три маски на
-   * вершину. Нет — стыков на сетке нет (см. avatar/mannequinSeams.ts).
+   * Кожа тела, четыре числа на вершину: доли губ, кончиков пальцев и выпуклости (нос, уши,
+   * скулы — там кожа тоньше и розовее) и расстояние до края белья (см). Нет — сетка не
+   * кожа (см. avatar/humanMesh.ts).
    */
-  seams?: SeamAttributes
+  skin?: Float32Array
   /**
    * Разрез решётки (шлица): треугольники между столбцом column и следующим убраны в
    * кольцах ниже rows. Нужен, чтобы подгиб изнутри тоже не закрывал разрез.

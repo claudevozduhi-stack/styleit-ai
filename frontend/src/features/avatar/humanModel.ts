@@ -8,8 +8,10 @@ export interface HumanModelHeader {
   vertexCount: number
   joints: string[]
   partIds: Record<string, number>
+  /** Радиус глазного яблока как доля расстояния между центрами глаз. */
+  eyeRadiusShare: number
   layout: Record<
-    'positions' | 'indices' | 'parts' | 'armWeights',
+    'positions' | 'indices' | 'parts' | 'armWeights' | 'skinRegions',
     { offset: number; count: number }
   >
   targets: Record<string, number>
@@ -31,6 +33,13 @@ export interface HumanModel {
   parts: Uint8Array
   /** Доля веса руки (0..1): насколько вершина поворачивается вместе с рукой. */
   armWeights: Float32Array
+  /**
+   * Области кожи, по две доли (0..1) на вершину: губы и кончики пальцев. Получены из весов
+   * мышцы рта и фаланг скелета MakeHuman; по ним шейдер окрашивает кожу.
+   */
+  skinRegions: Float32Array
+  /** Радиус глазного яблока как доля расстояния между центрами глаз. */
+  eyeRadiusShare: number
   joints: Map<string, number>
   targets: Map<string, MorphTarget>
 }
@@ -48,8 +57,9 @@ export const PART = {
 /** Разбирает файл модели. Ошибка формата — исключение, а не «пустое» тело. */
 export function parseHumanModel(header: HumanModelHeader, buffer: ArrayBuffer): HumanModel {
   if (header.version !== 1) throw new RangeError(`Неизвестная версия модели: ${header.version}`)
-  const { positions, indices, parts, armWeights } = header.layout
+  const { positions, indices, parts, armWeights, skinRegions } = header.layout
   const rawArm = new Uint8Array(buffer, armWeights.offset, armWeights.count)
+  const rawRegions = new Uint8Array(buffer, skinRegions.offset, skinRegions.count)
   const targets = new Map<string, MorphTarget>()
   for (const [name, offset] of Object.entries(header.targets)) {
     targets.set(name, readTarget(buffer, offset, header.deltaStepCm))
@@ -60,6 +70,8 @@ export function parseHumanModel(header: HumanModelHeader, buffer: ArrayBuffer): 
     indices: new Uint16Array(buffer, indices.offset, indices.count).slice(),
     parts: new Uint8Array(buffer, parts.offset, parts.count).slice(),
     armWeights: Float32Array.from(rawArm, (value) => value / 255),
+    skinRegions: Float32Array.from(rawRegions, (value) => value / 255),
+    eyeRadiusShare: header.eyeRadiusShare,
     joints: new Map(header.joints.map((name, index) => [name, header.vertexCount + index])),
     targets,
   }
@@ -114,7 +126,7 @@ export function jointPosition(
 }
 
 /**
- * Опускает руки из A-позы MakeHuman ближе к телу, как у витринного манекена.
+ * Опускает руки из A-позы MakeHuman ближе к телу, в естественную стойку.
  * Поворот вокруг плечевого сустава в плоскости XY; вершины поворачиваются на долю
  * веса руки (линейный скиннинг), поэтому подмышка сгибается плавно.
  */
@@ -157,7 +169,7 @@ const LEG_JOINTS = new Set(['l-knee', 'r-knee', 'l-ankle', 'r-ankle'])
 const LEG_BLEND_SHARE = 0.2
 
 /**
- * Сводит ноги из широкой стойки MakeHuman ближе, как у манекена: поворот вокруг
+ * Сводит ноги из широкой стойки MakeHuman ближе, как в обычной стойке: поворот вокруг
  * тазобедренного сустава в плоскости XY. Весов скелета для ног в файле нет, поэтому вес
  * вершины ноги плавно растёт от 0 у сустава до 1 на LEG_BLEND_SHARE длины ноги ниже —
  * так область шага не рвётся. Туловище не двигается.

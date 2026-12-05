@@ -11,13 +11,16 @@
 - вершины и треугольники группы «body» (без глаз, зубов, ресниц и вспомогательной геометрии);
 - центры суставов (joint-*): по ним фронтенд находит уровни колена, локтя, плеча и т. д.;
 - морфы: пол (поровну из трёх этнических вариантов, чтобы тело не изображало конкретную
-  внешность, с подтянутым спортивным тонусом мышц — MUSCLE_TONE), вес, обхваты груди, талии и бёдер, а также наш морф «витринный манекен»
-  (tools/mannequin_shape.py): гладкая голова без черт лица, грудь без сосков, сомкнутые
-  пальцы;
-- номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей.
+  внешность, с подтянутым спортивным тонусом мышц — MUSCLE_TONE), вес, обхваты груди,
+  талии и бёдер;
+- номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей;
+- области кожи для шейдера (губы, кончики пальцев) — по весам мышцы рта и фаланг скелета
+  MakeHuman: так губы окрашиваются без текстур;
+- центры глаз и точки взгляда (joint-l-eye, joint-l-eye-target) и радиус глазного яблока:
+  по ним фронтенд ставит собственные глаза, геометрия глаз MakeHuman не нужна.
 
 Запуск из корня репозитория: python3 tools/build_body_model.py
-Нужен numpy (BSD-3-Clause) — только инструмент разработчика, в приложение не входит.
+Нужен только Python 3.12 без сторонних библиотек.
 """
 
 from __future__ import annotations
@@ -28,10 +31,6 @@ import sys
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
-
-import numpy as np
-from mannequin_hand import HandShares
-from mannequin_shape import mannequin_delta
 
 # Зафиксированный коммит MakeHuman: данные не поменяются без явного обновления.
 MAKEHUMAN_COMMIT = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
@@ -96,7 +95,16 @@ JOINTS = (
     "l-ankle",
     "r-ankle",
     "ground",
+    "l-eye",
+    "r-eye",
+    "l-eye-target",
+    "r-eye-target",
 )
+
+# Области кожи по весам костей: губы — круговая мышца рта, кончики пальцев — последние
+# фаланги. Брови рисует шейдер по центрам глаз (frontend/src/features/fitting/skinShader.ts).
+LIP_BONES = ("oris",)
+FINGERTIP_BONES = ("finger1-3", "finger2-3", "finger3-3", "finger4-3", "finger5-3")
 
 Vec = tuple[float, float, float]
 
@@ -196,10 +204,10 @@ def part_of_bone(bone: str) -> str:
 
 def vertex_parts(
     weights: dict[str, list[list[float]]], count: int
-) -> tuple[list[int], list[float], list[float]]:
+) -> tuple[list[int], list[float]]:
     """
-    Часть тела каждой вершины по наибольшему суммарному весу костей, доля веса головы
-    и доля веса руки (по ней фронтенд опускает руки из A-позы, как при скиннинге).
+    Часть тела каждой вершины по наибольшему суммарному весу костей и доля веса руки
+    (по ней фронтенд опускает руки из A-позы, как при скиннинге).
     """
     by_part: list[dict[str, float]] = [defaultdict(float) for _ in range(count)]
     for bone, bone_weights in weights.items():
@@ -209,55 +217,62 @@ def vertex_parts(
             if vertex < count:
                 by_part[vertex][part] += weight
     parts: list[int] = []
-    head_share: list[float] = []
     arm_share: list[float] = []
     for shares in by_part:
         total = sum(shares.values()) or 1.0
         best = max(shares, key=lambda name: shares[name]) if shares else "torso"
         parts.append(PART_IDS[best])
-        head_share.append(shares.get("head", 0.0) / total)
         arm = shares.get("leftArm", 0.0) + shares.get("rightArm", 0.0)
         arm_share.append(arm / total)
-    return parts, head_share, arm_share
+    return parts, arm_share
 
 
 def bone_share(
-    weights: dict[str, list[list[float]]],
-    bones: tuple[str, ...],
-    side: str,
-    body_vertices: list[int],
-) -> np.ndarray:
-    """Суммарный вес костей bones (по началу имени) стороны side у каждой вершины тела."""
-    total = np.zeros(max(body_vertices) + 1)
+    weights: dict[str, list[list[float]]], prefixes: tuple[str, ...], count: int
+) -> list[float]:
+    """Суммарный вес костей с именами на prefixes у каждой вершины сетки, не больше 1."""
+    totals = [0.0] * count
     for bone, bone_weights in weights.items():
-        if bone.endswith(side) and any(bone.startswith(prefix) for prefix in bones):
+        if any(bone.startswith(prefix) for prefix in prefixes):
             for index, weight in bone_weights:
-                if int(index) < len(total):
-                    total[int(index)] += weight
-    return np.clip(total[body_vertices], 0.0, 1.0)
+                if int(index) < count:
+                    totals[int(index)] += weight
+    return [min(total, 1.0) for total in totals]
 
 
-def hand_shares(
+def skin_regions(
     weights: dict[str, list[list[float]]], body_vertices: list[int]
-) -> list[HandShares]:
-    """Доли весов костей обеих кистей: запястье, ладонь, пальцы 2–5 (вместе и по одному),
-    большой палец, кончик и основание среднего пальца."""
-    fingers = ("finger2", "finger3", "finger4", "finger5")
-    return [
-        HandShares(
-            wrist=bone_share(weights, ("wrist",), side, body_vertices),
-            palm=bone_share(weights, ("metacarpal",), side, body_vertices),
-            fingers=bone_share(weights, fingers, side, body_vertices),
-            thumb=bone_share(weights, ("finger1",), side, body_vertices),
-            middle_tip=bone_share(weights, ("finger3-3",), side, body_vertices),
-            middle_base=bone_share(weights, ("finger3-1",), side, body_vertices),
-            each_finger=tuple(
-                bone_share(weights, (finger,), side, body_vertices)
-                for finger in fingers
-            ),
-        )
-        for side in (".L", ".R")
+) -> list[tuple[float, float]]:
+    """Доли областей кожи (губы, кончики пальцев) у каждой вершины тела, 0..1."""
+    count = max(body_vertices) + 1
+    lips = bone_share(weights, LIP_BONES, count)
+    tips = bone_share(weights, FINGERTIP_BONES, count)
+    return [(lips[index], tips[index]) for index in body_vertices]
+
+
+def eye_radius_share(vertices: list[Vec], faces: dict[str, list[list[int]]]) -> float:
+    """
+    Радиус глазного яблока как доля расстояния между центрами глаз. Радиус берётся по
+    вспомогательной сфере глаза MakeHuman (helper-l-eye); доля не зависит от масштаба тела.
+    """
+    eye = sorted({index for face in faces["helper-l-eye"] for index in face})
+    center = [sum(vertices[i][axis] for i in eye) / len(eye) for axis in range(3)]
+    radius = max(
+        sum((vertices[i][axis] - center[axis]) ** 2 for axis in range(3)) ** 0.5
+        for i in eye
+    )
+    joints = joint_centers(vertices, faces)
+    centers = [
+        [
+            sum(vertices[i][axis] for i in joints[name]) / len(joints[name])
+            for axis in range(3)
+        ]
+        for name in ("l-eye", "r-eye")
     ]
+    between = (
+        sum((centers[0][axis] - centers[1][axis]) ** 2 for axis in range(3)) ** 0.5
+    )
+    return radius / between
 
 
 def joint_deltas(target: dict[int, Vec], joints: dict[str, list[int]]) -> list[Vec]:
@@ -344,28 +359,11 @@ def main() -> int:
     positions = [vertices[index] for index in body_vertices]
     joints = joint_centers(vertices, faces)
     weights = json.loads(fetch("rigs/default_weights.mhw").decode("utf-8"))["weights"]
-    parts, head_share, arm_share = vertex_parts(weights, len(vertices))
+    parts, arm_share = vertex_parts(weights, len(vertices))
     body_parts = [parts[index] for index in body_vertices]
     body_arm_share = [arm_share[index] for index in body_vertices]
-    body_head_share = [head_share[index] for index in body_vertices]
-
+    regions = skin_regions(weights, body_vertices)
     targets = build_targets()
-    # Морф «манекен» строится на теле своего пола: у женского и мужского тела лицо,
-    # грудь и кисти разные.
-    hands = hand_shares(weights, body_vertices)
-    torso = np.array(body_parts) == PART_IDS["torso"]
-    for gender in GENDERS:
-        shaped = np.array(positions) + np.array(
-            [targets[gender].get(index, (0.0, 0.0, 0.0)) for index in body_vertices]
-        )
-        delta = mannequin_delta(
-            shaped, np.array(triangles), np.array(body_head_share), torso, hands
-        )
-        targets[f"mannequin-{gender}"] = {
-            body_vertices[index]: (float(dx), float(dy), float(dz))
-            for index, (dx, dy, dz) in enumerate(delta)
-            if abs(dx) + abs(dy) + abs(dz) > 0
-        }
 
     count = len(body_vertices)
     joint_positions = []
@@ -398,6 +396,10 @@ def main() -> int:
     blob += bytes(round(share * 255) for share in body_arm_share)
     blob += b"\0" * (-len(blob) % 4)
     layout["armWeights"] = {"offset": offset, "count": count}
+    offset = len(blob)
+    blob += bytes(round(share * 255) for region in regions for share in region)
+    blob += b"\0" * (-len(blob) % 4)
+    layout["skinRegions"] = {"offset": offset, "count": count * 2}
     target_layout: dict[str, int] = {}
     for name, target in targets.items():
         target_layout[name] = len(blob)
@@ -414,6 +416,7 @@ def main() -> int:
         "vertexCount": count,
         "joints": list(JOINTS),
         "partIds": PART_IDS,
+        "eyeRadiusShare": round(eye_radius_share(vertices, faces), 5),
         "layout": layout,
         "targets": target_layout,
     }

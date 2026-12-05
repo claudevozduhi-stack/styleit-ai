@@ -30,15 +30,15 @@ export interface PanoramaLook {
   lightingUrl: string
   /**
    * Высота камеры, снявшей панораму, над землёй (м): с такой высоты сфера фона
-   * «приземляется», и плитка или трава под стойкой получают верный масштаб.
+   * «приземляется», и плитка или трава под ногами получают верный масштаб.
    */
   photoHeightM: number
-  /** Азимут части панорамы, которую панорама поворачивает за спину манекена (градусы). */
+  /** Азимут части панорамы, которую панорама поворачивает за спину фигуры (градусы). */
   facingDeg: number
   /** Солнце или окно: направление из tools/build_locations.py, сила света и тени. */
   sun: Bearing
   sunIntensity: number
-  /** Плотность тени манекена на земле (0..1). */
+  /** Плотность тени фигуры на земле (0..1). */
   shadowOpacity: number
   /** Сила рассеянного света панорамы (панорама уже приведена к экспозиции сцены). */
   environmentIntensity: number
@@ -53,7 +53,7 @@ export interface LocationInfo {
 /**
  * Параметры локаций. Направления солнца напечатал tools/build_locations.py (самый яркий
  * участок панорамы); высоты съёмки и силы света подобраны по виду плитки, травы и
- * теней на снимках вокруг стойки.
+ * теней на снимках вокруг фигуры.
  */
 export const LOCATIONS: Record<FittingLocation, LocationInfo> = {
   studio: { label: 'Студия', panorama: null },
@@ -127,14 +127,14 @@ export function bearingVector({ azimuthDeg, elevationDeg }: Bearing): [number, n
 }
 
 /**
- * Азимут фона за спиной камеры в студии: манекен смотрит в +Z, камера стоит на оси +Z и
+ * Азимут фона за спиной камеры в студии: фигура смотрит в +Z, камера стоит на оси +Z и
  * смотрит в сторону −Z, то есть на азимут −90°.
  */
 export const CAMERA_VIEW_AZIMUTH_DEG = -90
 
 /**
  * Поворот панорамы вокруг вертикали (градусы), после которого участок facingDeg оказывается
- * за манекеном. Поворот объекта на θ переводит азимут a в a − θ, поэтому θ = facing + 90°.
+ * за фигурой. Поворот объекта на θ переводит азимут a в a − θ, поэтому θ = facing + 90°.
  */
 export function panoramaTurnDeg(facingDeg: number): number {
   return facingDeg - CAMERA_VIEW_AZIMUTH_DEG
@@ -153,8 +153,8 @@ export function turnedBearing(bearing: Bearing, turnDeg: number): Bearing {
 export const SHADOW_MIN_ELEVATION_DEG = 35
 
 /**
- * Положение направленного света (м) для тени манекена: на расстоянии distance от основания
- * стойки в сторону солнца (свет three.js по умолчанию направлен в начало координат).
+ * Положение направленного света (м) для тени фигуры: на расстоянии distance от точки между
+ * стоп в сторону солнца (свет three.js по умолчанию направлен в начало координат).
  */
 export function sunLightPosition(sun: Bearing, distance: number): [number, number, number] {
   const elevationDeg = Math.max(sun.elevationDeg, SHADOW_MIN_ELEVATION_DEG)

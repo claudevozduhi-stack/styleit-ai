@@ -1,10 +1,6 @@
 // Единственная точка доступа к localStorage.
 // Все данные пользователя живут только здесь, на его устройстве, и не уходят на сервер на хранение.
-import {
-  DEFAULT_FINISH,
-  isMannequinFinish,
-  type MannequinFinish,
-} from '../features/fitting/mannequinFinish'
+import { DEFAULT_SKIN_TONE, isSkinTone, type SkinTone } from '../features/fitting/skinTone'
 import {
   DEFAULT_LOCATION,
   isFittingLocation,
@@ -19,7 +15,7 @@ const MEASUREMENTS_KEY = `${PREFIX}measurements`
 const COLOR_TYPE_KEY = `${PREFIX}color-type`
 const CAPSULE_KEY = `${PREFIX}capsule`
 const CLIENT_ID_KEY = `${PREFIX}client-id`
-const MANNEQUIN_FINISH_KEY = `${PREFIX}mannequin-finish`
+const SKIN_TONE_KEY = `${PREFIX}skin-tone`
 const FITTING_LOCATION_KEY = `${PREFIX}fitting-location`
 
 /** Безопасно читает значение: в приватном режиме или при запрете хранилища вернёт null. */
@@ -119,13 +115,13 @@ export function saveCapsule(capsule: Capsule): boolean {
   return writeRaw(CAPSULE_KEY, JSON.stringify(capsule))
 }
 
-/** Выбранная отделка манекена; если её нет или она повреждена — отделка по умолчанию. */
-export function loadMannequinFinish(): MannequinFinish {
-  return readJson(MANNEQUIN_FINISH_KEY, isMannequinFinish) ?? DEFAULT_FINISH
+/** Выбранный тон кожи 3D-человека; если его нет или он повреждён — тон по умолчанию. */
+export function loadSkinTone(): SkinTone {
+  return readJson(SKIN_TONE_KEY, isSkinTone) ?? DEFAULT_SKIN_TONE
 }
 
-export function saveMannequinFinish(finish: MannequinFinish): boolean {
-  return writeRaw(MANNEQUIN_FINISH_KEY, JSON.stringify(finish))
+export function saveSkinTone(tone: SkinTone): boolean {
+  return writeRaw(SKIN_TONE_KEY, JSON.stringify(tone))
 }
 
 /** Выбранная локация примерки; если её нет или она повреждена — студия. */
@@ -150,7 +146,7 @@ export function getClientId(): string {
   return sessionClientId
 }
 
-/** Удаляет все данные StyleIt из браузера: мерки, цветотип, образы, настройки манекена и локации. */
+/** Удаляет все данные StyleIt из браузера: мерки, цветотип, образы, тон кожи и локацию примерки. */
 export function clearAllUserData(): void {
   try {
     const keys: string[] = []

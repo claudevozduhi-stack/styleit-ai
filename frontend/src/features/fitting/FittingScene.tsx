@@ -1,5 +1,6 @@
-// 3D-сцена примерочной: анатомическое тело по меркам (MakeHuman, CC0) на витринной стойке
-// и вещи слоями. Пока файл модели грузится или если он недоступен — процедурный манекен.
+// 3D-сцена примерочной: живой человек по меркам (тело MakeHuman, CC0, с шейдером кожи и
+// глазами) и вещи слоями. Пока файл модели грузится или если он недоступен — процедурная
+// фигура без лица.
 // Загружается лениво (React.lazy), чтобы three.js не утяжелял остальные страницы.
 import { Canvas, useThree } from '@react-three/fiber'
 import { useQuery } from '@tanstack/react-query'
@@ -7,22 +8,21 @@ import { useEffect, useMemo } from 'react'
 import { PMREMGenerator } from 'three'
 import { GarmentGroup } from './GarmentMeshes'
 import { shadeOutfitUnderHems } from './hemShadow'
-import { useGeometry } from './useGeometry'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Measurements } from '../../types/body'
 import type { MeshData } from '../avatar/loft'
+import { eyePlacements, type EyePlacement } from '../avatar/humanEyes'
 import { fitHuman } from '../avatar/humanFit'
 import { loadHumanModel } from '../avatar/humanLoader'
 import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
+import { underwearDistance } from '../avatar/underwear'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
-import { MANNEQUIN_FINISHES, type FinishLook, type MannequinFinish } from './mannequinFinish'
-import { SEAM_PROGRAM_KEY, patchMannequinSeams } from './mannequinShader'
-import { STAND_BASE_THICKNESS_CM, standLayout } from './mannequinStand'
-import { MannequinStand } from './StandMesh'
-import { Cyclorama, StandStudio } from './StudioMeshes'
+import { Eyes, SkinMesh } from './HumanMeshes'
+import { SKIN_TONES, type SkinTone } from './skinTone'
+import { Cyclorama, FloorShadow } from './StudioMeshes'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
 import { bodyMeshes, outfitSceneData } from './scene'
@@ -38,7 +38,7 @@ const BACKDROP_DROP_CM = 0.1
 /** Высота точки обзора (доля роста) и расстояние камеры (м). */
 const CAMERA_TARGET_SHARE = 0.5
 const CAMERA_DISTANCE_M = 2.75
-/** Плоскость, принимающая тень манекена (радиус, м), и плотность тени в студии. */
+/** Плоскость, принимающая тень фигуры (радиус, м), и плотность тени в студии. */
 const SHADOW_FLOOR_RADIUS_M = 1.5
 const STUDIO_SHADOW_OPACITY = 0.18
 
@@ -47,42 +47,16 @@ export interface FittingSceneProps {
   /** Вещи снизу вверх по слоям: низ или платье, верх, верхняя одежда. */
   garments: SceneGarment[]
   colorMode: ColorMode
-  /** Отделка манекена: белый, телесный или графит. */
-  finish: MannequinFinish
-  /** Где стоит манекен: студия, улица, лофт или парк. */
+  /** Тон кожи. */
+  skinTone: SkinTone
+  /** Где стоит фигура: студия, улица, лофт или парк. */
   location: FittingLocation
 }
 
-/** Белые вершины тела: цвет отделки задаёт материал, вершины несут только затенение. */
+/** Белые вершины тела: цвет кожи задаёт материал, вершины несут только затенение впадин. */
 const BODY_VERTEX_COLOR = [1, 1, 1] as const
 
-/**
- * Манекен из окрашенного стеклопластика, как в витрине: основа с тонким лаковым слоем и
- * мягким широким бликом, поэтому форма тела читается и в рассеянном свете; по шее, плечам
- * и запястьям идут тонкие канавки разъёмных стыков.
- */
-function BodyMesh({ data, look }: { data: MeshData; look: FinishLook }) {
-  const geometry = useGeometry(data)
-  return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshPhysicalMaterial
-        // Новый материал при смене отделки: затемнение стыка задаётся при сборке шейдера.
-        key={look.hex}
-        onBeforeCompile={(shader) => patchMannequinSeams(shader, look.seamDarken)}
-        customProgramCacheKey={() => SEAM_PROGRAM_KEY}
-        vertexColors
-        color={look.hex}
-        roughness={look.roughness}
-        metalness={0}
-        clearcoat={look.clearcoat}
-        clearcoatRoughness={look.clearcoatRoughness}
-        envMapIntensity={look.envMapIntensity}
-      />
-    </mesh>
-  )
-}
-
-/** Вращение камеры вокруг манекена; сдвиг отключён, приближение ограничено. */
+/** Вращение камеры вокруг фигуры; сдвиг отключён, приближение ограничено (до лица). */
 function CameraControls({ targetY }: { targetY: number }) {
   const camera = useThree((state) => state.camera)
   const canvas = useThree((state) => state.gl.domElement)
@@ -90,7 +64,7 @@ function CameraControls({ targetY }: { targetY: number }) {
     const controls = new OrbitControls(camera, canvas)
     controls.target.set(0, targetY, 0)
     controls.enablePan = false
-    controls.minDistance = 0.6
+    controls.minDistance = 0.45
     controls.maxDistance = 4
     controls.maxPolarAngle = Math.PI * 0.55
     controls.update()
@@ -100,7 +74,7 @@ function CameraControls({ targetY }: { targetY: number }) {
 }
 
 /** Сила отражённого света «студии»: мягкие блики и тени в складках, как на фото. */
-const ENVIRONMENT_INTENSITY = 0.35
+const ENVIRONMENT_INTENSITY = 0.4
 /**
  * Размытие окружения: панели света «комнаты» не отражаются в ткани прямоугольными
  * бликами в клетку, остаётся только мягкий рассеянный свет.
@@ -109,7 +83,7 @@ const ENVIRONMENT_BLUR = 0.4
 
 /**
  * Окружение-«комната» из three.js (генерируется кодом, без внешних файлов): даёт
- * рассеянный отражённый свет со всех сторон, поэтому ткань и манекен выглядят объёмно.
+ * рассеянный отражённый свет со всех сторон, поэтому ткань и кожа выглядят объёмно.
  */
 function StudioEnvironment() {
   const renderer = useThree((state) => state.gl)
@@ -131,16 +105,19 @@ function StudioEnvironment() {
 }
 
 /**
- * Мягкий студийный свет: сильнее рассеянный свет комнаты, основной свет слабее и с
- * размытой тенью, поэтому на ткани нет резких теней от рук, а складки видны.
+ * Портретный студийный свет: тёплый основной свет высоко сверху-спереди (тени рук падают
+ * вниз, а не на бёдра) с мягкой тенью,
+ * холодноватый заполняющий с другой стороны и контровой сзади — он отделяет силуэт и
+ * волосы-брови от фона, как на fashion-съёмке. Рассеянный свет снизу тёплый, как от пола.
  */
 function StudioLights({ height }: { height: number }) {
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#d8cfc4', 0.45]} />
+      <hemisphereLight args={['#f4f6ff', '#d9c8b6', 0.5]} />
       <directionalLight
-        position={[1.5, height + 1.5, 2]}
-        intensity={1.25}
+        position={[0.9, height + 2.2, 2.4]}
+        color="#fff4e8"
+        intensity={1.6}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -150,10 +127,10 @@ function StudioLights({ height }: { height: number }) {
         shadow-camera-bottom={-0.2}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
-        shadow-radius={10}
+        shadow-radius={8}
       />
-      <directionalLight position={[-2, height, 1]} intensity={0.6} />
-      <directionalLight position={[0, height + 0.5, -2.5]} intensity={0.7} />
+      <directionalLight position={[-2, height * 0.8, 1.5]} color="#e8eeff" intensity={0.55} />
+      <directionalLight position={[-0.6, height + 0.6, -2.5]} color="#fff8f0" intensity={0.9} />
     </>
   )
 }
@@ -178,38 +155,50 @@ function useLocationPlace(
   return look && assets.data ? { assets: assets.data, look } : null
 }
 
-/** Модель тела и его сетки: подогнанный скан, если модель загружена, иначе процедурный манекен. */
+/**
+ * Модель тела, его сетки и глаза: подогнанное тело MakeHuman, если модель загружена,
+ * иначе процедурная фигура без лица и глаз.
+ */
 function sceneBody(
   measurements: Measurements,
   model: HumanModel | undefined,
-): { body: BodyModel; bodyData: MeshData[] } {
+): { body: BodyModel; bodyData: MeshData[]; eyes: EyePlacement[] } {
   if (!model) {
     const body = buildBodyModel(measurements)
-    return { body, bodyData: bodyMeshes(body) }
+    return { body, bodyData: bodyMeshes(body), eyes: [] }
   }
   const fitted = fitHuman(model, measurements)
   return {
     body: humanBodyModel(model, fitted),
-    bodyData: [humanMeshData(model, fitted.positions, BODY_VERTEX_COLOR)],
+    bodyData: [
+      humanMeshData(
+        model,
+        fitted.positions,
+        BODY_VERTEX_COLOR,
+        underwearDistance(model, fitted, measurements.gender),
+      ),
+    ],
+    eyes: eyePlacements(model, fitted.positions),
   }
 }
 
 /**
- * Сцена: свет, пол с мягкой тенью, стойка, манекен на ней, вещи и вращение камеры пальцем
- * или мышью. Тело и вещи подняты на толщину основания стойки.
+ * Сцена: свет, пол с мягкой тенью, человек, вещи и вращение камеры пальцем или мышью.
+ * Стопы стоят прямо на полу.
  */
 export default function FittingScene(props: FittingSceneProps) {
-  const { measurements, garments, colorMode, finish, location } = props
+  const { measurements, garments, colorMode, skinTone, location } = props
   const place = useLocationPlace(location)
   const human = useQuery({
     queryKey: ['human-model'],
     queryFn: () => loadHumanModel(),
     staleTime: Infinity,
   })
-  const { body, bodyData: bareBody } = useMemo(
-    () => sceneBody(measurements, human.data),
-    [measurements, human.data],
-  )
+  const {
+    body,
+    bodyData: bareBody,
+    eyes,
+  } = useMemo(() => sceneBody(measurements, human.data), [measurements, human.data])
   // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
   const { bodyData, garments: garmentData } = useMemo(
     () =>
@@ -225,14 +214,13 @@ export default function FittingScene(props: FittingSceneProps) {
       ),
     [body, bareBody, garments, colorMode],
   )
-  const stand = useMemo(() => standLayout(bareBody, body.heightCm), [bareBody, body.heightCm])
   const casters = useMemo(
     () => [...bodyData, ...garmentData.flatMap((data) => data.meshes)],
     [bodyData, garmentData],
   )
-  const look = MANNEQUIN_FINISHES[finish]
+  const look = SKIN_TONES[skinTone]
   const heightM = body.heightCm * CM_TO_M
-  // Точка обзора чуть ниже середины роста: в кадр входит и основание стойки.
+  // Точка обзора у середины роста: фигура видна целиком, от стоп до макушки.
   const centerY = heightM * CAMERA_TARGET_SHARE
   return (
     <Canvas
@@ -261,13 +249,11 @@ export default function FittingScene(props: FittingSceneProps) {
         <shadowMaterial opacity={place?.look.shadowOpacity ?? STUDIO_SHADOW_OPACITY} />
       </mesh>
       <group scale={CM_TO_M}>
-        <MannequinStand layout={stand} />
-        <StandStudio stand={stand} casters={casters} />
-      </group>
-      <group scale={CM_TO_M} position={[0, STAND_BASE_THICKNESS_CM * CM_TO_M, 0]}>
+        <FloorShadow casters={casters} />
         {bodyData.map((data, index) => (
-          <BodyMesh key={`body-${index}`} data={data} look={look} />
+          <SkinMesh key={`body-${index}`} data={data} look={look} eyes={eyes} />
         ))}
+        <Eyes eyes={eyes} iris={look.iris} />
         {garmentData.map((data, index) => (
           <GarmentGroup
             key={`garment-${index}`}

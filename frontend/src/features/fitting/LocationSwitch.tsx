@@ -23,7 +23,8 @@ interface LocationSwitchProps {
 }
 
 /**
- * Кнопки-значки локаций в левом верхнем углу сцены. Под ними — строка состояния: пока
+ * Кнопки-значки локаций в левом нижнем углу сцены (верхний край занят тоном кожи, на
+ * телефоне они бы не уместились рядом). Над ними — строка состояния: пока
  * панорама грузится, и если она не загрузилась (тогда сцена остаётся в студии).
  */
 export function LocationSwitch({ location, onChange }: LocationSwitchProps) {
@@ -32,7 +33,7 @@ export function LocationSwitch({ location, onChange }: LocationSwitchProps) {
   const hasPanorama = LOCATIONS[location].panorama !== null
   const loading = hasPanorama && !assets.data && !assets.error
   return (
-    <div className="absolute top-4 left-4 space-y-1.5">
+    <div className="absolute bottom-4 left-4 flex flex-col-reverse items-start gap-1.5">
       <div
         role="group"
         aria-label="Локация"

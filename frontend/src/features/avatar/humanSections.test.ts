@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { Measurements } from '../../types/body'
 import { fitHuman } from './humanFit'
+import { PART } from './humanModel'
 import { humanMeshData } from './humanMesh'
 import { humanBodyModel } from './humanSections'
 import { DEFAULT_LOFT } from './loft'
@@ -67,7 +68,7 @@ describe('модель тела по скану', () => {
 })
 
 describe('сетка тела для сцены', () => {
-  it('только вершины тела, нормали единичной длины, цвет манекена с затенением', () => {
+  it('только вершины тела, нормали единичной длины, цвет с затенением впадин', () => {
     const mesh = humanMeshData(model, fitted.positions, [0.9, 0.88, 0.86])
     expect(mesh.positions.length).toBe(model.vertexCount * 3)
     expect(mesh.indices.length).toBe(model.indices.length)
@@ -78,10 +79,10 @@ describe('сетка тела для сцены', () => {
         mesh.normals[vertex * 3 + 2] as number,
       )
       expect(length).toBeCloseTo(1, 5)
-      // Впадины темнее, но не больше чем на четверть, и оттенок не меняется.
+      // Впадины темнее, но не больше чем на 30 %, и оттенок не меняется.
       const red = mesh.colors[vertex * 3] as number
       expect(red).toBeLessThanOrEqual(0.9 + 1e-6)
-      expect(red).toBeGreaterThan(0.9 * 0.75)
+      expect(red).toBeGreaterThanOrEqual(0.9 * 0.7 - 1e-6)
       expect((mesh.colors[vertex * 3 + 1] as number) / red).toBeCloseTo(0.88 / 0.9, 5)
     }
   })
@@ -109,5 +110,34 @@ describe('сетка тела для сцены', () => {
       }
     }
     expect(mesh.normals[top * 3 + 1]).toBeGreaterThan(0.9)
+  })
+
+  it('области кожи: губы на лице ниже глаз, кончики пальцев на руках, значения 0..1', () => {
+    const mesh = humanMeshData(model, fitted.positions, [1, 1, 1])
+    const skin = mesh.skin as Float32Array
+    expect(skin.length).toBe(model.vertexCount * 4)
+    const lipHeights: number[] = []
+    let fingertips = 0
+    for (let vertex = 0; vertex < model.vertexCount; vertex += 1) {
+      for (let channel = 0; channel < 3; channel += 1) {
+        const value = skin[vertex * 4 + channel] as number
+        expect(value).toBeGreaterThanOrEqual(0)
+        expect(value).toBeLessThanOrEqual(1)
+      }
+      if ((skin[vertex * 4] as number) > 0.8) {
+        expect(model.parts[vertex]).toBe(PART.head)
+        lipHeights.push(mesh.positions[vertex * 3 + 1] as number)
+      }
+      if ((skin[vertex * 4 + 1] as number) > 0.8) {
+        expect([PART.armPositiveX, PART.armNegativeX]).toContain(model.parts[vertex])
+        fingertips += 1
+      }
+    }
+    expect(lipHeights.length).toBeGreaterThan(20)
+    expect(fingertips).toBeGreaterThan(100)
+    // Губы — примерно на 87–89 % роста, ниже глаз (~93 %).
+    const lips = lipHeights.reduce((a, b) => a + b, 0) / lipHeights.length / fitted.heightCm
+    expect(lips).toBeGreaterThan(0.85)
+    expect(lips).toBeLessThan(0.91)
   })
 })
