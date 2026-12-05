@@ -1,7 +1,7 @@
 // Форма мерок. Данные проверяются и сохраняются только в браузере.
 import { useState, type FormEvent } from 'react'
-import { ArrowRight } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, Check } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { loadMeasurements, saveMeasurements } from '../storage/localStore'
 import {
   FIELDS,
@@ -36,12 +36,15 @@ export function MeasurementsPage() {
   const [gender, setGender] = useState<BodyGender>(saved?.gender ?? 'female')
   const [values, setValues] = useState<FormValues>(() => toFormValues(saved))
   const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({})
-  const [status, setStatus] = useState<string | null>(null)
+  // «Сохранено» на кнопке, пока мерки не поменяли после сохранения.
+  const [justSaved, setJustSaved] = useState(false)
+  const [storageWarning, setStorageWarning] = useState(false)
   const [selectedSize, setSelectedSize] = useState<SizeLabel | null>(null)
 
   /** Заполняет обхваты типичными значениями размера; остальные поля не трогает. */
   function applySize(nextGender: BodyGender, size: SizeLabel) {
     setValues((current) => ({ ...current, ...presetFormValues(nextGender, size) }))
+    setJustSaved(false)
     setErrors((current) => {
       const rest = { ...current }
       for (const key of PRESET_KEYS) delete rest[key]
@@ -57,23 +60,25 @@ export function MeasurementsPage() {
   // При смене фигуры уже выбранный размер пересчитывается по таблице другого пола.
   function handleGenderChange(nextGender: BodyGender) {
     setGender(nextGender)
+    setJustSaved(false)
     if (selectedSize !== null) applySize(nextGender, selectedSize)
   }
 
   /** Проверяет и сохраняет мерки; true — мерки верные (даже если браузер запретил запись). */
   function saveForm(): boolean {
+    // Об успехе говорит сама кнопка («Сохранено»); текст под кнопками — только если браузер
+    // запретил запись, иначе человек не узнал бы, что мерки пропадут.
     const result = validateForm(gender, values)
     if ('errors' in result) {
       setErrors(result.errors)
-      setStatus(null)
+      setJustSaved(false)
+      setStorageWarning(false)
       return false
     }
     setErrors({})
-    setStatus(
-      saveMeasurements(result.measurements)
-        ? 'Мерки сохранены на этом устройстве.'
-        : 'Браузер запретил сохранение (приватный режим?). Мерки будут работать до закрытия вкладки.',
-    )
+    const stored = saveMeasurements(result.measurements)
+    setJustSaved(true)
+    setStorageWarning(!stored)
     return true
   }
 
@@ -82,8 +87,10 @@ export function MeasurementsPage() {
     saveForm()
   }
 
-  /** «Дальше»: сохраняет мерки и открывает следующий шаг; при ошибках остаётся на месте. */
-  /** Следующий шаг — цветотип, отдельной страницей (порядок: мерки → цветотип → стиль). */
+  /**
+   * «Дальше»: сохраняет мерки и открывает цветотип (порядок: мерки → цветотип → стиль);
+   * при ошибках остаётся на месте.
+   */
   function handleNext() {
     if (saveForm()) navigate(COLOR_TYPE_PATH)
   }
@@ -108,7 +115,10 @@ export function MeasurementsPage() {
                 inputMode="decimal"
                 name={field.key}
                 value={values[field.key]}
-                onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}
+                onChange={(event) => {
+                  setValues({ ...values, [field.key]: event.target.value })
+                  setJustSaved(false)
+                }}
                 aria-invalid={errors[field.key] !== undefined}
                 className="field"
               />
@@ -128,7 +138,14 @@ export function MeasurementsPage() {
           {/* На телефоне кнопки — две равные колонки в одну строку. */}
           <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
             <button type="submit" className="btn-primary px-4 sm:px-7">
-              Сохранить
+              {justSaved ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden />
+                  Сохранено
+                </>
+              ) : (
+                'Сохранить'
+              )}
             </button>
             <button
               type="button"
@@ -146,12 +163,10 @@ export function MeasurementsPage() {
               />
             </button>
           </div>
-          {status && (
-            <p role="status" className="text-sm">
-              {status}{' '}
-              <Link to={COLOR_TYPE_PATH} className="link-underline">
-                Дальше: цветотип
-              </Link>
+          {storageWarning && (
+            <p role="status" className="text-sm text-stone">
+              Браузер запретил сохранение (приватный режим?). Мерки будут работать до закрытия
+              вкладки.
             </p>
           )}
         </div>

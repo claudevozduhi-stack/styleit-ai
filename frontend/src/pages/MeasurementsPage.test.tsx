@@ -75,18 +75,20 @@ describe('MeasurementsPage: кнопка «Дальше»', () => {
     expect(loadMeasurements()?.heightCm).toBe(168)
   })
 
-  it('ссылка после сохранения тоже ведёт на цветотип, без встроенной панели', () => {
+  it('после сохранения нет надписи: об успехе говорит кнопка, после правки — снова «Сохранить»', () => {
     renderWithNextStep()
     fireEvent.click(screen.getByRole('button', { name: /^M RU/ }))
     fireEvent.change(field('Рост'), { target: { value: '170' } })
     fireEvent.change(field('Вес'), { target: { value: '60' } })
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
 
-    expect(screen.getByRole('link', { name: 'Дальше: цветотип' })).toHaveAttribute(
-      'href',
-      '/color-type',
-    )
+    expect(screen.getByRole('button', { name: 'Сохранено' })).toBeInTheDocument()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByText(/Мерки сохранены/)).toBeNull()
     expect(screen.queryByRole('complementary', { name: 'Цветотип' })).toBeNull()
+
+    fireEvent.change(field('Вес'), { target: { value: '61' } })
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeInTheDocument()
   })
 
   it('при ошибках остаётся на мерках и ничего не сохраняет', () => {
