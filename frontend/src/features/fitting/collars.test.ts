@@ -61,6 +61,7 @@ describe('вид детали у горловины', () => {
     expect(collarKindFor('hoodie', 'Флисовое худи с карманом')).toBe('hood')
     expect(collarKindFor('hoodie', 'Свитшот с круглым вырезом')).toBe('none')
     expect(collarKindFor('hoodie', 'Олимпийка с воротником-стойкой')).toBe('stand')
+    expect(collarKindFor('hoodie', 'Свитшот с отложным воротником на молнии')).toBe('shirt')
     expect(collarKindFor('jacket', 'Утеплённая куртка с капюшоном')).toBe('hood')
     expect(collarKindFor('jacket', 'Пиджак прямого кроя')).toBe('lapels')
     expect(collarKindFor('jacket', 'Стёганая куртка')).toBe('stand')
