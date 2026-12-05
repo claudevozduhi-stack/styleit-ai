@@ -32,11 +32,11 @@ export function LocationSwitch({ location, onChange }: LocationSwitchProps) {
   const hasPanorama = LOCATIONS[location].panorama !== null
   const loading = hasPanorama && !assets.data && !assets.error
   return (
-    <div className="absolute top-3 left-3 space-y-1">
+    <div className="absolute top-4 left-4 space-y-1.5">
       <div
         role="group"
         aria-label="Локация"
-        className="flex gap-1 rounded-full bg-white/80 px-1.5 py-1 shadow-sm"
+        className="flex gap-1 rounded-full border border-line bg-white/90 px-1.5 py-1 backdrop-blur"
       >
         {FITTING_LOCATION_ORDER.map((option) => {
           const Icon = LOCATION_ICONS[option]
@@ -50,7 +50,7 @@ export function LocationSwitch({ location, onChange }: LocationSwitchProps) {
               aria-pressed={selected}
               onClick={() => onChange(option)}
               className={`rounded-full p-1.5 ${
-                selected ? 'bg-brand text-white' : 'text-neutral-700 hover:bg-neutral-100'
+                selected ? 'bg-brand text-white' : 'text-neutral-600 hover:bg-neutral-100'
               }`}
             >
               <Icon aria-hidden="true" className="h-4 w-4" />
@@ -59,14 +59,17 @@ export function LocationSwitch({ location, onChange }: LocationSwitchProps) {
         })}
       </div>
       {loading && (
-        <p role="status" className="rounded-full bg-white/80 px-2 py-0.5 text-xs shadow-sm">
+        <p
+          role="status"
+          className="rounded-full border border-line bg-white/90 px-2.5 py-0.5 text-xs backdrop-blur"
+        >
           Загружаем локацию…
         </p>
       )}
       {assets.error && (
         <p
           role="alert"
-          className="rounded-md bg-white/90 px-2 py-0.5 text-xs text-red-700 shadow-sm"
+          className="rounded-md border border-line bg-white/90 px-2.5 py-0.5 text-xs text-red-700 backdrop-blur"
         >
           {assets.error.message}
         </p>

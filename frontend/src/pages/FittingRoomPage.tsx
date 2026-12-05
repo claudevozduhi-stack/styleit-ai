@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
+import { EmptyState, PageHeader } from '../components/PageHeader'
 import { FitPanel } from '../features/fitting/FitPanel'
 import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
 import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
@@ -26,13 +27,13 @@ function findCapsuleProduct(productId: number): Product | undefined {
 /** Короткое сообщение со ссылкой, когда примерить нечего. */
 function Notice({ text, to, link }: { text: string; to: string; link: string }) {
   return (
-    <p>
+    <EmptyState>
       {text}{' '}
-      <Link to={to} className="text-brand underline">
+      <Link to={to} className="link-underline">
         {link}
       </Link>
       .
-    </p>
+    </EmptyState>
   )
 }
 
@@ -73,22 +74,28 @@ export function FittingRoomPage() {
   if (!product) {
     return <Notice text="Этой вещи нет в вашей капсуле." to="/capsule" link="Вернуться к капсуле" />
   }
-  if (query.isPending) return <p>Считаем посадку…</p>
-  if (query.isError) return <p role="alert">Не удалось подобрать размер: {query.error.message}</p>
+  if (query.isPending) return <p className="py-20 text-center text-stone">Считаем посадку…</p>
+  if (query.isError) {
+    return (
+      <p role="alert" className="alert-error">
+        Не удалось подобрать размер: {query.error.message}
+      </p>
+    )
+  }
 
   const recommendation = query.data
   const chosen = selected ?? recommendation.recommended
   return (
-    <section className="space-y-4">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Примерка: {product.title}</h1>
-        <p className="text-sm text-neutral-600">
-          Рекомендуем {recommendation.recommended.size_label}. {recommendation.note}
+    <section className="space-y-12">
+      <PageHeader eyebrow={`3D-примерка · ${product.brand}`} title={`Примерка: ${product.title}`}>
+        <p>
+          Рекомендуем <strong className="text-ink">{recommendation.recommended.size_label}</strong>.{' '}
+          {recommendation.note}
         </p>
-      </header>
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <div className="relative h-[420px] overflow-hidden rounded-lg bg-white shadow-sm md:h-[560px]">
-          <Suspense fallback={<p className="p-4">Загружаем 3D…</p>}>
+      </PageHeader>
+      <div className="grid items-start gap-8 md:grid-cols-[3fr_2fr] lg:gap-12">
+        <div className="relative h-[460px] overflow-hidden rounded-lg bg-mist md:sticky md:top-24 md:h-[640px]">
+          <Suspense fallback={<p className="p-6 text-sm text-stone">Загружаем 3D…</p>}>
             <FittingScene
               measurements={measurements}
               garments={garments}
@@ -109,7 +116,7 @@ export function FittingRoomPage() {
           onColorModeChange={setColorMode}
         />
       </div>
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-stone">
         Манекен построен только из ваших мерок прямо в браузере. Вращайте его пальцем или мышью.
       </p>
     </section>

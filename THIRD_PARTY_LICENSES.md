@@ -80,6 +80,6 @@ Pillow (MIT-CMU, https://github.com/python-pillow/Pillow) — только ин�
 | Tailwind CSS | MIT | https://github.com/tailwindlabs/tailwindcss |
 | Lucide (иконки) | ISC | https://github.com/lucide-icons/lucide |
 | Vite | MIT | https://github.com/vitejs/vite |
-| Шрифт Inter (подключается из системы, если установлен) | SIL OFL 1.1 | https://github.com/rsms/inter |
+| Шрифт Inter (Rasmus Andersson), пакет @fontsource-variable/inter — встраивается в сборку | SIL OFL 1.1 | https://github.com/rsms/inter, https://github.com/fontsource/font-files |
 
 Полный список транзитивных зависимостей проверяется в CI: `npm run licenses` и `pip-licenses`.
