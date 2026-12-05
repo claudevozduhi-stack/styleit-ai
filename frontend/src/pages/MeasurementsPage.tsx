@@ -1,6 +1,7 @@
 // Форма мерок. Данные проверяются и сохраняются только в браузере.
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { ColorTypePanel } from '../components/ColorTypePanel'
 import { loadColorType, loadMeasurements, saveMeasurements } from '../storage/localStore'
 import {
@@ -28,6 +29,7 @@ function isPresetKey(key: NumericKey): key is PresetKey {
 
 /** Страница ввода мерок. */
 export function MeasurementsPage() {
+  const navigate = useNavigate()
   const saved = loadMeasurements()
   const colorType = loadColorType()
   const [gender, setGender] = useState<BodyGender>(saved?.gender ?? 'female')
@@ -57,13 +59,13 @@ export function MeasurementsPage() {
     if (selectedSize !== null) applySize(nextGender, selectedSize)
   }
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault()
+  /** Проверяет и сохраняет мерки; true — мерки верные (даже если браузер запретил запись). */
+  function saveForm(): boolean {
     const result = validateForm(gender, values)
     if ('errors' in result) {
       setErrors(result.errors)
       setStatus(null)
-      return
+      return false
     }
     setErrors({})
     setStatus(
@@ -71,6 +73,17 @@ export function MeasurementsPage() {
         ? 'Мерки сохранены на этом устройстве.'
         : 'Браузер запретил сохранение (приватный режим?). Мерки будут работать до закрытия вкладки.',
     )
+    return true
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    saveForm()
+  }
+
+  /** «Дальше»: сохраняет мерки и открывает следующий шаг; при ошибках остаётся на месте. */
+  function handleNext() {
+    if (saveForm()) navigate('/style')
   }
 
   return (
@@ -110,9 +123,27 @@ export function MeasurementsPage() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-line pt-8">
-          <button type="submit" className="btn-primary">
-            Сохранить
-          </button>
+          {/* На телефоне кнопки — две равные колонки в одну строку. */}
+          <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
+            <button type="submit" className="btn-primary px-4 sm:px-7">
+              Сохранить
+            </button>
+            <button
+              type="button"
+              onClick={handleNext}
+              aria-label="Дальше: стиль"
+              className="btn-outline group px-4 sm:px-7"
+            >
+              {/* На телефоне подпись короче, чтобы влезть в строку; полное название — в aria-label. */}
+              <span className="whitespace-nowrap">
+                Дальше<span className="max-sm:hidden">: стиль</span>
+              </span>
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
+                aria-hidden
+              />
+            </button>
+          </div>
           {status && (
             <p role="status" className="text-sm">
               {status}{' '}

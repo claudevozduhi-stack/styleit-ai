@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { loadMeasurements } from '../storage/localStore'
 import { MeasurementsPage } from './MeasurementsPage'
 
 /** Рендерит страницу мерок внутри роутера (на ней есть ссылка на следующий шаг). */
@@ -45,5 +46,41 @@ describe('MeasurementsPage: быстрый выбор размера', () => {
     fireEvent.change(field('Обхват талии'), { target: { value: '70' } })
 
     expect(field('Обхват талии').value).toBe('70')
+  })
+})
+
+describe('MeasurementsPage: кнопка «Дальше»', () => {
+  beforeEach(() => localStorage.clear())
+
+  /** Страница мерок и заглушка следующего шага, чтобы увидеть переход. */
+  function renderWithNextStep() {
+    render(
+      <MemoryRouter initialEntries={['/measurements']}>
+        <Routes>
+          <Route path="/measurements" element={<MeasurementsPage />} />
+          <Route path="/style" element={<p>Шаг «Стиль»</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('сохраняет верные мерки и открывает шаг «Стиль»', () => {
+    renderWithNextStep()
+    fireEvent.click(screen.getByRole('button', { name: /^M RU/ }))
+    fireEvent.change(field('Рост'), { target: { value: '168' } })
+    fireEvent.change(field('Вес'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: /Дальше: стиль/ }))
+
+    expect(screen.getByText('Шаг «Стиль»')).toBeInTheDocument()
+    expect(loadMeasurements()?.heightCm).toBe(168)
+  })
+
+  it('при ошибках остаётся на мерках и ничего не сохраняет', () => {
+    renderWithNextStep()
+    fireEvent.click(screen.getByRole('button', { name: /Дальше: стиль/ }))
+
+    expect(screen.queryByText('Шаг «Стиль»')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Сохранить' })).toBeInTheDocument()
+    expect(loadMeasurements()).toBeNull()
   })
 })
