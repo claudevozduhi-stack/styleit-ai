@@ -62,6 +62,16 @@ MUSCLE_TONE = {"female": 0.2, "male": 0.5}
 # относительно роста, тоньше запястья и щиколотки — как у фигуры с модельными пропорциями.
 # Рост и обхваты потом всё равно подгоняются под мерки во фронтенде.
 IDEAL_PROPORTIONS = 0.7
+# Доводка лица и кистей у всех фигур (морфы MakeHuman и их доли): пальцы сведены вместе,
+# а не растопырены, губы тоньше, верхнее веко чуть ниже — взгляд спокойный, а не испуганный.
+REFINEMENTS = {
+    "armslegs/l-hand-fingers-distance-decr": 1.0,
+    "armslegs/r-hand-fingers-distance-decr": 1.0,
+    "mouth/mouth-upperlip-volume-decr": 0.8,
+    "mouth/mouth-lowerlip-volume-decr": 0.9,
+    "eyes/l-eye-height2-decr": 0.5,
+    "eyes/r-eye-height2-decr": 0.5,
+}
 
 # Части тела: номер в файле и признаки костей, которые к ней относятся.
 PART_IDS = {
@@ -343,7 +353,10 @@ def build_targets() -> dict[str, dict[int, Vec]]:
             "idealproportions.target"
         )
         toned = add_targets(average_targets(ethnic), muscle, MUSCLE_TONE[gender])
-        targets[f"{gender}"] = add_targets(toned, proportions, IDEAL_PROPORTIONS)
+        shaped = add_targets(toned, proportions, IDEAL_PROPORTIONS)
+        for name, share in REFINEMENTS.items():
+            shaped = add_targets(shaped, load_target(f"{name}.target"), share)
+        targets[f"{gender}"] = shaped
         for weight in ("min", "max"):
             targets[f"{gender}-weight-{weight}"] = load_target(
                 f"macrodetails/universal-{gender}-young-averagemuscle-{weight}weight.target"
