@@ -2,7 +2,7 @@
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-/** Шаги сценария; каждый ведёт на существующую страницу. */
+/** Шаги сценария по порядку; каждый ведёт на существующую страницу. */
 const STEPS = [
   {
     to: '/measurements',
@@ -15,6 +15,13 @@ const STEPS = [
     to: '/capsule',
     title: 'Капсула',
     text: 'ИИ соберёт капсулу из магазинов Казахстана и подберёт размер.',
+  },
+  // Примерка — отдельный последний шаг. У неё нет своего адреса без вещи: вещь для примерки
+  // выбирают в капсуле, поэтому карточка ведёт туда.
+  {
+    to: '/capsule',
+    title: 'Примерка',
+    text: 'Посмотрите посадку вещи на 3D-фигуре по вашим меркам.',
   },
 ] as const
 
@@ -111,13 +118,13 @@ function Steps() {
         <div className="space-y-3">
           <p className="eyebrow">Как это работает</p>
           <h2 id="steps-title" className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-            Четыре шага до капсулы
+            Пять шагов до образа
           </h2>
         </div>
       </div>
-      <ol className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-5">
         {STEPS.map((step, index) => (
-          <li key={step.to} className="bg-white">
+          <li key={step.title} className="bg-white sm:last:col-span-2 lg:last:col-span-1">
             <Link
               to={step.to}
               className="group flex h-full min-h-56 flex-col justify-between gap-10 p-7 transition-colors duration-500 hover:bg-ink hover:text-white"
