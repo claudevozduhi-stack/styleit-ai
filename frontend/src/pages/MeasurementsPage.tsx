@@ -1,7 +1,8 @@
 // Форма мерок. Данные проверяются и сохраняются только в браузере.
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { loadMeasurements, saveMeasurements } from '../storage/localStore'
+import { ColorTypePanel } from '../components/ColorTypePanel'
+import { loadColorType, loadMeasurements, saveMeasurements } from '../storage/localStore'
 import {
   FIELDS,
   toFormValues,
@@ -28,6 +29,7 @@ function isPresetKey(key: NumericKey): key is PresetKey {
 /** Страница ввода мерок. */
 export function MeasurementsPage() {
   const saved = loadMeasurements()
+  const colorType = loadColorType()
   const [gender, setGender] = useState<BodyGender>(saved?.gender ?? 'female')
   const [values, setValues] = useState<FormValues>(() => toFormValues(saved))
   const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({})
@@ -114,12 +116,19 @@ export function MeasurementsPage() {
           {status && (
             <p role="status" className="text-sm">
               {status}{' '}
-              <Link to="/color-type" className="link-underline">
-                Дальше: цветотип
+              <Link to="/style" className="link-underline">
+                Дальше: стиль и бюджет
               </Link>
             </p>
           )}
         </div>
+        {/* Цветотип нужен со следующего шага: предлагаем его сразу после мерок, если его нет. */}
+        {status && !colorType && (
+          <ColorTypePanel
+            colorType={null}
+            reason="Это займёт минуту, без фото. ИИ подберёт капсулу в цветах, которые вам идут."
+          />
+        )}
       </form>
     </section>
   )

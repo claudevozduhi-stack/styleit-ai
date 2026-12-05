@@ -46,4 +46,23 @@ describe('Layout', () => {
       '/privacy',
     )
   })
+
+  it('цветотипа нет ни в шапке, ни в меню: он появляется панелью на шагах', () => {
+    renderLayout()
+    const nav = screen.getByRole('navigation', { name: 'Основное меню' })
+    expect(within(nav).queryByRole('link', { name: /Цветотип/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Открыть меню' }))
+    const menu = document.getElementById('mobile-menu') as HTMLElement
+    expect(within(menu).queryByRole('link', { name: /Цветотип/ })).toBeNull()
+  })
+
+  it('кнопка «Поддержка» в шапке ведёт на страницу помощи', () => {
+    renderLayout()
+    const nav = screen.getByRole('navigation', { name: 'Основное меню' })
+    expect(within(nav).getByRole('link', { name: 'Поддержка' })).toHaveAttribute('href', '/support')
+    expect(screen.getByRole('link', { name: 'Поддержка и вопросы' })).toHaveAttribute(
+      'href',
+      '/support',
+    )
+  })
 })
