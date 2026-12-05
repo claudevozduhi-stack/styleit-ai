@@ -10,6 +10,8 @@ import { ColorModeSwitch, SizeSwitcher, TightWarning } from '../features/fitting
 import type { ColorMode } from '../features/fitting/garment'
 import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
 import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
+import { LocationSwitch } from '../features/fitting/LocationSwitch'
+import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadColorType, loadMeasurements } from '../storage/localStore'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
@@ -63,6 +65,7 @@ export function LookPage() {
   const [picked, setPicked] = useState<Record<number, SizeOption>>({})
   const [colorMode, setColorMode] = useState<ColorMode>('product')
   const [finish, setFinish] = useMannequinFinish()
+  const [location, setLocation] = useFittingLocation()
   const sizes = useOutfitSizes(outfit, measurements)
   // Переход с карточки внизу капсулы: открываем образ сверху, с манекена.
   // Фигурные скобки обязательны: в новых браузерах scrollTo возвращает Promise, а React
@@ -113,11 +116,13 @@ export function LookPage() {
                 garments={garments}
                 colorMode={colorMode}
                 finish={finish}
+                location={location}
               />
             </Suspense>
           ) : (
             <p className="p-4">Считаем посадку…</p>
           )}
+          <LocationSwitch location={location} onChange={setLocation} />
           <MannequinFinishSwitch finish={finish} onChange={setFinish} />
         </div>
         <div className="space-y-4">

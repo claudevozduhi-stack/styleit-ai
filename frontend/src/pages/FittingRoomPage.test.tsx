@@ -3,17 +3,27 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { loadMannequinFinish, saveCapsule, saveMeasurements } from '../storage/localStore'
+import {
+  loadFittingLocation,
+  loadMannequinFinish,
+  saveCapsule,
+  saveMeasurements,
+} from '../storage/localStore'
 import { capsule } from '../tests/fixtures'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
 import { FittingRoomPage } from './FittingRoomPage'
 
 // В jsdom нет WebGL, поэтому 3D-сцену подменяем: проверяем, какой размер и режим ей передан.
 vi.mock('../features/fitting/FittingScene', () => ({
-  default: (props: { garments: { option: SizeOption }[]; colorMode: string; finish: string }) => (
+  default: (props: {
+    garments: { option: SizeOption }[]
+    colorMode: string
+    finish: string
+    location: string
+  }) => (
     <div data-testid="scene">
       {props.garments.map((garment) => garment.option.size_label).join(',')}:{props.colorMode}:
-      {props.finish}
+      {props.finish}@{props.location}
     </div>
   ),
 }))
@@ -96,6 +106,19 @@ describe('FittingRoomPage', () => {
     expect(screen.getByTestId('scene')).toHaveTextContent(':graphite')
     expect(graphite).toHaveAttribute('aria-pressed', 'true')
     expect(loadMannequinFinish()).toBe('graphite')
+  })
+
+  it('меняет локацию и запоминает её в браузере', async () => {
+    saveCapsule(capsule)
+    vi.spyOn(api, 'recommendSize').mockResolvedValue(recommendation)
+    renderAt('/fitting/1')
+
+    expect(await screen.findByTestId('scene')).toHaveTextContent('@studio')
+    const street = screen.getByRole('button', { name: 'Локация: улица' })
+    fireEvent.click(street)
+    expect(screen.getByTestId('scene')).toHaveTextContent('@street')
+    expect(street).toHaveAttribute('aria-pressed', 'true')
+    expect(loadFittingLocation()).toBe('street')
   })
 
   it('показывает ошибку сервера', async () => {

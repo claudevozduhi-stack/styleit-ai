@@ -3,8 +3,10 @@ import type { Measurements } from '../types/body'
 import {
   clearAllUserData,
   isValidMeasurements,
+  loadFittingLocation,
   loadMannequinFinish,
   loadMeasurements,
+  saveFittingLocation,
   saveMannequinFinish,
   saveMeasurements,
 } from './localStore'
@@ -56,5 +58,16 @@ describe('localStore', () => {
     saveMannequinFinish('graphite')
     clearAllUserData()
     expect(loadMannequinFinish()).toBe('white')
+  })
+
+  it('хранит локацию примерки, по умолчанию студию, и не верит повреждённому значению', () => {
+    expect(loadFittingLocation()).toBe('studio')
+    expect(saveFittingLocation('park')).toBe(true)
+    expect(loadFittingLocation()).toBe('park')
+    window.localStorage.setItem('styleit:fitting-location', '"beach"')
+    expect(loadFittingLocation()).toBe('studio')
+    saveFittingLocation('loft')
+    clearAllUserData()
+    expect(loadFittingLocation()).toBe('studio')
   })
 })

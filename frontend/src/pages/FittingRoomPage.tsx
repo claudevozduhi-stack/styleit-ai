@@ -6,6 +6,8 @@ import { api } from '../api/client'
 import { FitPanel } from '../features/fitting/FitPanel'
 import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
 import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
+import { LocationSwitch } from '../features/fitting/LocationSwitch'
+import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { ColorMode } from '../features/fitting/garment'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
@@ -43,6 +45,7 @@ export function FittingRoomPage() {
   const [picked, setPicked] = useState<SizeOption | null>(null)
   const [colorMode, setColorMode] = useState<ColorMode>('fit')
   const [finish, setFinish] = useMannequinFinish()
+  const [location, setLocation] = useFittingLocation()
 
   const query = useQuery({
     queryKey: ['size', productId, measurements],
@@ -91,8 +94,10 @@ export function FittingRoomPage() {
               garments={garments}
               colorMode={colorMode}
               finish={finish}
+              location={location}
             />
           </Suspense>
+          <LocationSwitch location={location} onChange={setLocation} />
           <MannequinFinishSwitch finish={finish} onChange={setFinish} />
         </div>
         <FitPanel
