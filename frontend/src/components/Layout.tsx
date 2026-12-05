@@ -1,5 +1,5 @@
 // Общий каркас страниц: шапка с навигацией, мобильное меню, область контента и подвал.
-import { Menu, Palette, Ruler, ShoppingBag, X } from 'lucide-react'
+import { LifeBuoy, Menu, Palette, Ruler, ShoppingBag, X } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
@@ -27,25 +27,26 @@ function navClass({ isActive }: { isActive: boolean }) {
 /** Логотип-надпись: капс с широкой разрядкой. */
 function Wordmark() {
   return (
-    <Link to="/" className="text-[15px] font-semibold tracking-[0.32em] whitespace-nowrap">
+    <Link
+      to="/"
+      className="text-[15px] font-semibold tracking-[0.2em] whitespace-nowrap sm:tracking-[0.32em]"
+    >
       STYLEIT<span className="text-stone">.AI</span>
     </Link>
   )
 }
 
-/** Иконки быстрого доступа к своим данным: мерки (профиль) и капсула (подборка вещей). */
+/**
+ * Иконки быстрого доступа к своим данным: мерки (профиль) и капсула (подборка вещей).
+ * Только на широком экране: на узком место занимают «Цветотип» и «Поддержка», а мерки
+ * и капсула есть в меню.
+ */
 function QuickIcons() {
   const iconLink =
     'grid h-10 w-10 place-items-center rounded-md text-ink transition-colors hover:bg-mist'
   return (
-    <div className="flex items-center gap-1">
-      {/* На узком телефоне иконку мерок прячем: место занимает кнопка «Цветотип», а мерки есть в меню. */}
-      <Link
-        to="/measurements"
-        aria-label="Мои мерки"
-        title="Мои мерки"
-        className={`${iconLink} max-[400px]:hidden`}
-      >
+    <div className="hidden items-center gap-1 lg:flex">
+      <Link to="/measurements" aria-label="Мои мерки" title="Мои мерки" className={iconLink}>
         <Ruler className="h-[18px] w-[18px]" strokeWidth={1.6} aria-hidden />
       </Link>
       <Link to="/capsule" aria-label="Моя капсула" title="Моя капсула" className={iconLink}>
@@ -73,7 +74,8 @@ function ColorTypeButton() {
       }
     >
       <Palette className="h-4 w-4" strokeWidth={1.7} aria-hidden />
-      Цветотип
+      {/* На самом узком телефоне остаётся иконка; подпись читают экранные дикторы. */}
+      <span className="max-[359px]:sr-only">Цветотип</span>
       <span aria-hidden className="hidden items-center sm:flex">
         {['#e3b99a', '#8a6a3a', '#4a6b8a'].map((hex, index) => (
           <span
@@ -93,6 +95,30 @@ function ColorTypeButton() {
   )
 }
 
+/**
+ * Кнопка «Поддержка»: светлая «таблетка» с рамкой рядом с «Цветотипом». На узких экранах
+ * остаётся только круглая иконка спасательного круга, чтобы шапка не переполнялась.
+ */
+function SupportButton() {
+  return (
+    <NavLink
+      to="/support"
+      aria-label="Поддержка"
+      title="Поддержка"
+      className={({ isActive }) =>
+        `inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full border text-[13px] font-medium tracking-wide whitespace-nowrap transition duration-300 ease-(--ease-soft) active:scale-[0.97] lg:px-4 ${
+          isActive
+            ? 'border-ink bg-ink text-white'
+            : 'border-line bg-white text-ink hover:border-ink'
+        }`
+      }
+    >
+      <LifeBuoy className="h-4 w-4" strokeWidth={1.7} aria-hidden />
+      <span className="hidden lg:inline">Поддержка</span>
+    </NavLink>
+  )
+}
+
 /** Шапка: логотип, меню (на телефоне — выезжающая панель) и иконки. */
 function Header() {
   const [open, setOpen] = useState(false)
@@ -103,7 +129,7 @@ function Header() {
         className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-5 md:px-8"
       >
         <Wordmark />
-        <ul className="hidden items-center gap-8 md:flex">
+        <ul className="hidden items-center gap-8 lg:flex">
           {MENU_ITEMS.map((item) => (
             <li key={item.to}>
               <NavLink to={item.to} className={navClass}>
@@ -114,6 +140,7 @@ function Header() {
         </ul>
         <div className="flex items-center gap-1 sm:gap-2">
           <ColorTypeButton />
+          <SupportButton />
           <QuickIcons />
           <button
             type="button"
@@ -121,7 +148,7 @@ function Header() {
             aria-controls="mobile-menu"
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             onClick={() => setOpen((value) => !value)}
-            className="grid h-10 w-10 place-items-center rounded-md hover:bg-mist md:hidden"
+            className="grid h-10 w-10 place-items-center rounded-md hover:bg-mist lg:hidden"
           >
             {open ? (
               <X className="h-5 w-5" aria-hidden />
@@ -134,7 +161,7 @@ function Header() {
       {open && (
         <ul
           id="mobile-menu"
-          className="animate-rise border-t border-line bg-white px-5 pt-2 pb-6 md:hidden"
+          className="animate-rise border-t border-line bg-white px-5 pt-2 pb-6 lg:hidden"
         >
           {MENU_ITEMS.map((item) => (
             <li key={item.to} className="border-b border-line last:border-b-0">
@@ -182,12 +209,18 @@ function Footer() {
           </ul>
         </div>
         <div className="space-y-3">
-          <p className="text-[11px] tracking-[0.22em] text-white/40 uppercase">Данные</p>
+          <p className="text-[11px] tracking-[0.22em] text-white/40 uppercase">Помощь</p>
           <Link
             to="/privacy"
             className="block text-sm text-white/80 transition-colors hover:text-white"
           >
             Приватность и удаление
+          </Link>
+          <Link
+            to="/support"
+            className="block text-sm text-white/80 transition-colors hover:text-white"
+          >
+            Поддержка и вопросы
           </Link>
         </div>
       </div>
