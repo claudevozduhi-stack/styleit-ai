@@ -95,9 +95,10 @@ function Eye({ eye, texture }: { eye: EyePlacement; texture: DataTexture }) {
       <meshPhysicalMaterial
         map={texture}
         roughness={0.35}
-        clearcoat={1}
+        clearcoat={0.7}
         clearcoatRoughness={0.03}
-        envMapIntensity={1.2}
+        // Отражение окружения слабое: радужка видна своим цветом, а не серой плёнкой.
+        envMapIntensity={0.35}
       />
     </mesh>
   )

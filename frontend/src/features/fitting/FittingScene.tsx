@@ -13,6 +13,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Measurements } from '../../types/body'
 import type { MeshData } from '../avatar/loft'
 import { eyePlacements, type EyePlacement } from '../avatar/humanEyes'
+import { buildHair, type HairMeshData } from '../avatar/hair'
 import { fitHuman } from '../avatar/humanFit'
 import { loadHumanModel } from '../avatar/humanLoader'
 import { humanMeshData } from '../avatar/humanMesh'
@@ -20,6 +21,7 @@ import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
 import { underwearDistance } from '../avatar/underwear'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
+import { HairMesh } from './HairMesh'
 import { Eyes, SkinMesh } from './HumanMeshes'
 import { SKIN_TONES, type SkinTone } from './skinTone'
 import { Cyclorama, FloorShadow } from './StudioMeshes'
@@ -105,8 +107,8 @@ function StudioEnvironment() {
 }
 
 /**
- * Портретный студийный свет: тёплый основной свет высоко сверху-спереди (тени рук падают
- * вниз, а не на бёдра) с мягкой тенью,
+ * Портретный студийный свет: тёплый основной свет высоко сверху и почти по центру спереди —
+ * тени рук падают вниз и назад, а не тёмными пятнами на бёдра и колени; мягкая тень,
  * холодноватый заполняющий с другой стороны и контровой сзади — он отделяет силуэт и
  * волосы-брови от фона, как на fashion-съёмке. Рассеянный свет снизу тёплый, как от пола.
  */
@@ -115,7 +117,7 @@ function StudioLights({ height }: { height: number }) {
     <>
       <hemisphereLight args={['#f4f6ff', '#d9c8b6', 0.5]} />
       <directionalLight
-        position={[0.9, height + 2.2, 2.4]}
+        position={[0.35, height + 2.2, 2.6]}
         color="#fff4e8"
         intensity={1.6}
         castShadow
@@ -155,17 +157,22 @@ function useLocationPlace(
   return look && assets.data ? { assets: assets.data, look } : null
 }
 
+/** Тело сцены: модель для одежды, сетки кожи, глаза и причёска (у процедурной фигуры — нет). */
+interface SceneBody {
+  body: BodyModel
+  bodyData: MeshData[]
+  eyes: EyePlacement[]
+  hair: HairMeshData | null
+}
+
 /**
- * Модель тела, его сетки и глаза: подогнанное тело MakeHuman, если модель загружена,
- * иначе процедурная фигура без лица и глаз.
+ * Модель тела, его сетки, глаза и волосы: подогнанное тело MakeHuman, если модель
+ * загружена, иначе процедурная фигура без лица, глаз и волос.
  */
-function sceneBody(
-  measurements: Measurements,
-  model: HumanModel | undefined,
-): { body: BodyModel; bodyData: MeshData[]; eyes: EyePlacement[] } {
+function sceneBody(measurements: Measurements, model: HumanModel | undefined): SceneBody {
   if (!model) {
     const body = buildBodyModel(measurements)
-    return { body, bodyData: bodyMeshes(body), eyes: [] }
+    return { body, bodyData: bodyMeshes(body), eyes: [], hair: null }
   }
   const fitted = fitHuman(model, measurements)
   return {
@@ -179,6 +186,7 @@ function sceneBody(
       ),
     ],
     eyes: eyePlacements(model, fitted.positions),
+    hair: buildHair(model, fitted.positions, measurements.gender),
   }
 }
 
@@ -198,6 +206,7 @@ export default function FittingScene(props: FittingSceneProps) {
     body,
     bodyData: bareBody,
     eyes,
+    hair,
   } = useMemo(() => sceneBody(measurements, human.data), [measurements, human.data])
   // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
   const { bodyData, garments: garmentData } = useMemo(
@@ -254,6 +263,7 @@ export default function FittingScene(props: FittingSceneProps) {
           <SkinMesh key={`body-${index}`} data={data} look={look} eyes={eyes} />
         ))}
         <Eyes eyes={eyes} iris={look.iris} />
+        {hair && <HairMesh data={hair} color={look.hair} />}
         {garmentData.map((data, index) => (
           <GarmentGroup
             key={`garment-${index}`}

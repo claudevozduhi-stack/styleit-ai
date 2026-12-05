@@ -6,6 +6,7 @@
 //   окрашиваются по атрибуту skinRegion (avatar/humanMesh.ts).
 // - Бельё: по расстоянию до его края (тот же атрибут) кожа становится матовым трикотажем
 //   с резинкой по краю; край чёткий, потому что расстояние линейно между вершинами.
+// - Ресницы: тёмная кромка век по расстоянию от глазного яблока.
 // - Брови: дуга над каждым глазом считается для каждого пикселя от центра глаза, поэтому
 //   край брови чёткий даже там, где у сетки редкие вершины.
 // - Блеск: кожа матовая, губы и нос чуть глаже, брови — самые шершавые.
@@ -109,6 +110,17 @@ float skinBrow(vec3 p) {
   float along = smoothstep(0.0, 0.12, span) * (1.0 - smoothstep(0.8, 1.0, span));
   return across * along;
 }
+// Ресницы: тёмная кромка века там, где кожа касается глазного яблока, гуще сверху.
+float skinLashes(vec3 p) {
+  if (skinBrowScale <= 0.0) return 0.0;
+  vec3 eye = p.x * skinEyeLeft.x > 0.0 ? skinEyeLeft : skinEyeRight;
+  float radius = skinBrowScale * ${glsl(BROW.eyeRadius)};
+  vec3 local = p - eye;
+  float rim = 1.0 - smoothstep(radius + 0.25, radius + 0.6, length(local));
+  float front = smoothstep(0.45 * radius, 0.7 * radius, local.z);
+  float upper = smoothstep(-0.1 * radius, 0.25 * radius, local.y);
+  return rim * front * mix(0.25, 1.0, upper);
+}
 // Рассеянный свет кожи: обычный Ламберт плюс «заворот» за светотень с красным оттенком.
 vec3 skinIrradiance(vec3 lightDirection, vec3 lightColor, vec3 normal) {
   float facing = dot(normal, lightDirection);
@@ -129,12 +141,13 @@ float skinFine = skinNoise(vSkinPosition * 1.7) - 0.5;
 vec3 skinBase = diffuseColor.rgb * (1.0 + 0.1 * skinBlotch + 0.05 * skinFine);
 float skinFlush = clamp(vSkinRegion.z * 0.7 + vSkinRegion.y * 0.6 + max(skinBlotch, 0.0) * 0.5, 0.0, 1.0);
 skinBase = mix(skinBase, skinBase * vec3(1.07, 0.9, 0.88), skinFlush);
-float skinLipShare = smoothstep(0.5, 0.85, vSkinRegion.x);
+float skinLipShare = smoothstep(0.6, 0.95, vSkinRegion.x);
 skinBase = mix(skinBase, skinLips * (1.0 + 0.08 * skinFine), skinLipShare);
 // Волоски: шум, вытянутый вдоль брови (по горизонтали), даёт штрихи, а не ровную краску.
 float skinHair = skinNoise(vSkinPosition * vec3(2.0, 6.0, 2.0));
 float skinBrowShare = skinBrow(vSkinPosition) * (0.65 + 0.35 * skinHair);
 skinBase = mix(skinBase, skinBrows, skinBrowShare);
+skinBase = mix(skinBase, skinBrows * 0.6, 0.85 * skinLashes(vSkinPosition));
 // Бельё: трикотаж с мелкой фактурой и чуть более тёмной резинкой у края (1 см).
 float skinCloth = skinUnderwearShare();
 float skinKnit = skinNoise(vSkinPosition * vec3(4.0, 14.0, 4.0)) - 0.5;
@@ -146,7 +159,7 @@ diffuseColor.rgb = mix(skinBase, skinFabric, skinCloth);
 /** Шершавость: губы глаже, брови шершавее, лёгкая неоднородность по всей коже. */
 const SKIN_ROUGHNESS = `
 roughnessFactor = clamp(roughnessFactor + 0.06 * (skinNoise(vSkinPosition * 0.9) - 0.5), 0.0, 1.0);
-roughnessFactor = mix(roughnessFactor, 0.42, smoothstep(0.5, 0.85, vSkinRegion.x));
+roughnessFactor = mix(roughnessFactor, 0.5, smoothstep(0.6, 0.95, vSkinRegion.x));
 roughnessFactor = mix(roughnessFactor, 0.85, skinBrow(vSkinPosition));
 roughnessFactor = mix(roughnessFactor, 0.9, skinUnderwearShare());
 `
