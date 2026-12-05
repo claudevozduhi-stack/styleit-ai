@@ -1,12 +1,12 @@
-// 3D-примерочная: манекен по меркам и вещь из капсулы в любом размере сетки.
+// 3D-примерочная: 3D-фигура по меркам и вещь из капсулы в любом размере сетки.
 import { useQuery } from '@tanstack/react-query'
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { EmptyState, PageHeader } from '../components/PageHeader'
 import { FitPanel } from '../features/fitting/FitPanel'
-import { MannequinFinishSwitch } from '../features/fitting/MannequinFinishSwitch'
-import { useMannequinFinish } from '../features/fitting/useMannequinFinish'
+import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
+import { useSkinTone } from '../features/fitting/useSkinTone'
 import type { ColorMode } from '../features/fitting/garment'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
@@ -43,7 +43,7 @@ export function FittingRoomPage() {
   const [product] = useState(() => findCapsuleProduct(productId))
   const [picked, setPicked] = useState<SizeOption | null>(null)
   const [colorMode, setColorMode] = useState<ColorMode>('fit')
-  const [finish, setFinish] = useMannequinFinish()
+  const [skinTone, setSkinTone] = useSkinTone()
 
   const query = useQuery({
     queryKey: ['size', productId, measurements],
@@ -97,10 +97,10 @@ export function FittingRoomPage() {
               measurements={measurements}
               garments={garments}
               colorMode={colorMode}
-              finish={finish}
+              skinTone={skinTone}
             />
           </Suspense>
-          <MannequinFinishSwitch finish={finish} onChange={setFinish} />
+          <SkinToneSwitch tone={skinTone} onChange={setSkinTone} />
         </div>
         <FitPanel
           options={recommendation.options}
@@ -112,7 +112,7 @@ export function FittingRoomPage() {
         />
       </div>
       <p className="text-xs text-stone">
-        Манекен построен только из ваших мерок прямо в браузере. Вращайте его пальцем или мышью.
+        3D-фигура построена только из ваших мерок прямо в браузере. Вращайте её пальцем или мышью.
       </p>
     </section>
   )

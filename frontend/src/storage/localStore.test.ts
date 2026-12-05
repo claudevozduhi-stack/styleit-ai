@@ -3,9 +3,9 @@ import type { Measurements } from '../types/body'
 import {
   clearAllUserData,
   isValidMeasurements,
-  loadMannequinFinish,
+  loadSkinTone,
   loadMeasurements,
-  saveMannequinFinish,
+  saveSkinTone,
   saveMeasurements,
 } from './localStore'
 
@@ -44,17 +44,17 @@ describe('localStore', () => {
     expect(window.localStorage.getItem('other-app')).toBe('keep')
   })
 
-  it('хранит отделку манекена, по умолчанию белую, и не верит повреждённому значению', () => {
-    expect(loadMannequinFinish()).toBe('white')
-    expect(saveMannequinFinish('nude')).toBe(true)
-    expect(loadMannequinFinish()).toBe('nude')
-    window.localStorage.setItem('styleit:mannequin-finish', '"золотой"')
-    expect(loadMannequinFinish()).toBe('white')
+  it('хранит тон кожи, по умолчанию светло-средний, и не верит повреждённому значению', () => {
+    expect(loadSkinTone()).toBe('light')
+    expect(saveSkinTone('tan')).toBe(true)
+    expect(loadSkinTone()).toBe('tan')
+    window.localStorage.setItem('styleit:skin-tone', '"золотой"')
+    expect(loadSkinTone()).toBe('light')
   })
 
-  it('«Удалить мои данные» стирает и отделку манекена', () => {
-    saveMannequinFinish('graphite')
+  it('«Удалить мои данные» стирает и тон кожи', () => {
+    saveSkinTone('deep')
     clearAllUserData()
-    expect(loadMannequinFinish()).toBe('white')
+    expect(loadSkinTone()).toBe('light')
   })
 })

@@ -3,17 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { loadMannequinFinish, saveCapsule, saveMeasurements } from '../storage/localStore'
+import { loadSkinTone, saveCapsule, saveMeasurements } from '../storage/localStore'
 import { capsule } from '../tests/fixtures'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
 import { FittingRoomPage } from './FittingRoomPage'
 
 // В jsdom нет WebGL, поэтому 3D-сцену подменяем: проверяем, какой размер и режим ей передан.
 vi.mock('../features/fitting/FittingScene', () => ({
-  default: (props: { garments: { option: SizeOption }[]; colorMode: string; finish: string }) => (
+  default: (props: { garments: { option: SizeOption }[]; colorMode: string; skinTone: string }) => (
     <div data-testid="scene">
       {props.garments.map((garment) => garment.option.size_label).join(',')}:{props.colorMode}:
-      {props.finish}
+      {props.skinTone}
     </div>
   ),
 }))
@@ -85,17 +85,17 @@ describe('FittingRoomPage', () => {
     expect(screen.getByTestId('scene')).toHaveTextContent('M:product')
   })
 
-  it('меняет отделку манекена и запоминает её в браузере', async () => {
+  it('меняет тон кожи и запоминает его в браузере', async () => {
     saveCapsule(capsule)
     vi.spyOn(api, 'recommendSize').mockResolvedValue(recommendation)
     renderAt('/fitting/1')
 
-    expect(await screen.findByTestId('scene')).toHaveTextContent(':white')
-    const graphite = screen.getByRole('button', { name: 'Манекен: графит' })
-    fireEvent.click(graphite)
-    expect(screen.getByTestId('scene')).toHaveTextContent(':graphite')
-    expect(graphite).toHaveAttribute('aria-pressed', 'true')
-    expect(loadMannequinFinish()).toBe('graphite')
+    expect(await screen.findByTestId('scene')).toHaveTextContent(':light')
+    const deep = screen.getByRole('button', { name: 'Кожа: тёмная' })
+    fireEvent.click(deep)
+    expect(screen.getByTestId('scene')).toHaveTextContent(':deep')
+    expect(deep).toHaveAttribute('aria-pressed', 'true')
+    expect(loadSkinTone()).toBe('deep')
   })
 
   it('показывает ошибку сервера', async () => {

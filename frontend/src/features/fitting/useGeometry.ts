@@ -16,15 +16,11 @@ export function useGeometry(data: MeshData): BufferGeometry {
     // Доля света лицевой и обратной стороны (изнанка); у тела и швов — полный свет.
     const cavity = data.cavity ?? new Float32Array((data.positions.length / 3) * 2).fill(1)
     result.setAttribute('cavity', new BufferAttribute(cavity, 2))
-    // Стыки манекена: у вещей и процедурного тела их нет — маски нулевые.
+    // Кожа: у вещей и процедурного тела её нет — нули (шейдер кожи вещи не читают).
     const count = data.positions.length / 3
     result.setAttribute(
-      'seamDistance',
-      new BufferAttribute(data.seams?.distances ?? new Float32Array(count * 3), 3),
-    )
-    result.setAttribute(
-      'seamMask',
-      new BufferAttribute(data.seams?.masks ?? new Float32Array(count * 3), 3),
+      'skinRegion',
+      new BufferAttribute(data.skin ?? new Float32Array(count * 4), 4),
     )
     result.setIndex(new BufferAttribute(data.indices, 1))
     return result
