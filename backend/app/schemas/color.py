@@ -9,11 +9,11 @@ HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 class Undertone(StrEnum):
-    """Подтон кожи. В анкете определяется по цвету вен на запястье."""
+    """Подтон кожи. Если его не передали, сервер оценивает его по цвету волос и глаз."""
 
-    WARM = "warm"  # вены зеленоватые
-    COOL = "cool"  # вены синие или фиолетовые
-    NEUTRAL = "neutral"  # не понятно или и то и другое
+    WARM = "warm"
+    COOL = "cool"
+    NEUTRAL = "neutral"
 
 
 class ColorSeason(StrEnum):
@@ -26,11 +26,15 @@ class ColorSeason(StrEnum):
 
 
 class ColorAnalysisIn(BaseModel):
-    """Цвета кожи, волос и глаз (#RRGGBB) и подтон. Фото на сервер не передаётся."""
+    """Цвета кожи, волос и глаз (#RRGGBB) и необязательный подтон. Фото на сервер не передаётся.
+
+    В анкете подтон больше не спрашивается: без него сервер оценивает подтон по волосам и глазам.
+    Поле оставлено, чтобы старые клиенты с сохранённым подтоном продолжали работать.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    undertone: Undertone
+    undertone: Undertone | None = None
     skin_hex: str
     hair_hex: str
     eye_hex: str

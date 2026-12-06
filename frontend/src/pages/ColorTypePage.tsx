@@ -1,13 +1,13 @@
-// Анкета цветотипа: подтон и цвета кожи, волос, глаз выбираются из образцов.
+// Анкета цветотипа: цвета кожи, волос и глаз выбираются из образцов.
+// Подтон не спрашиваем: сервер оценивает его по волосам и глазам.
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Swatch } from '../components/Swatch'
-import { UNDERTONE_LABELS } from '../features/capsule/labels'
 import { loadColorType, saveColorType } from '../storage/localStore'
-import type { ColorAnalysis, Undertone } from '../types/analysis'
+import type { ColorAnalysis } from '../types/analysis'
 
 interface Option {
   hex: string
@@ -39,7 +39,6 @@ const EYES: Option[] = [
   { hex: '#5a3a22', label: 'Карие' },
   { hex: '#2b1d14', label: 'Тёмно-карие' },
 ]
-const UNDERTONES: Undertone[] = ['warm', 'cool', 'neutral']
 
 /** Ряд образцов цвета с выбором одного. */
 function SwatchRow(props: {
@@ -68,14 +67,13 @@ function SwatchRow(props: {
 
 /** Страница цветотипа. Фото не требуется. */
 export function ColorTypePage() {
-  const [undertone, setUndertone] = useState<Undertone>('neutral')
   const [skin, setSkin] = useState(SKIN[1].hex)
   const [hair, setHair] = useState(HAIR[4].hex)
   const [eyes, setEyes] = useState(EYES[3].hex)
   const [result, setResult] = useState<ColorAnalysis | null>(() => loadColorType())
 
   const mutation = useMutation({
-    mutationFn: () => api.colorType({ undertone, skin_hex: skin, hair_hex: hair, eye_hex: eyes }),
+    mutationFn: () => api.colorType({ skin_hex: skin, hair_hex: hair, eye_hex: eyes }),
     onSuccess: (data) => {
       saveColorType(data)
       setResult(data)
@@ -89,32 +87,6 @@ export function ColorTypePage() {
       </PageHeader>
       <div className="grid gap-12 lg:grid-cols-[1fr_minmax(0,420px)]">
         <div className="space-y-8">
-          <fieldset>
-            <legend className="field-label mb-4">
-              Какого цвета вены на запястье при дневном свете?
-            </legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {UNDERTONES.map((option) => (
-                <label
-                  key={option}
-                  className={`flex cursor-pointer items-center gap-3 rounded-md border px-4 py-3 text-sm transition-colors duration-200 has-focus-visible:outline-2 has-focus-visible:outline-ink ${
-                    undertone === option
-                      ? 'border-ink bg-ink text-white'
-                      : 'border-line hover:border-ink'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="undertone"
-                    checked={undertone === option}
-                    onChange={() => setUndertone(option)}
-                    className="sr-only"
-                  />
-                  {UNDERTONE_LABELS[option]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <SwatchRow title="Кожа" options={SKIN} value={skin} onChange={setSkin} />
           <SwatchRow
             title="Волосы (натуральный цвет)"
