@@ -25,6 +25,7 @@ import {
   stiffenFolds,
   type FabricDrape,
 } from './drape'
+import { garmentLengthFor, specWithLength } from './garmentLength'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
 export type ColorMode = 'product' | 'fit'
@@ -62,7 +63,7 @@ export const MIN_CLEARANCE_CM = 0.8
 export const MAX_EASE_CM = 30
 
 /** Как кроится вещь: базовый запас фасона и границы по высоте. */
-interface GarmentSpec {
+export interface GarmentSpec {
   baseEaseCm: number
   torso: (l: Landmarks, h: number) => [number, number]
   /** Нижний край рукава; null — без рукавов. */
@@ -229,6 +230,21 @@ function ringColor(y: number, eases: ZoneEase[], mode: ColorMode, product: Rgb, 
 }
 
 /**
+ * Контур кольца клёша: у бёдер — контур бёдер со скана (без уступа на стыке с туловищем),
+ * к подолу всё круглее. Масштаб — под обхват girth. undefined — у бёдер нет скана.
+ */
+function hemOutline(hips: Section, girth: number, t: number): number[] | undefined {
+  const radii = hips.radii
+  if (!radii || radii.length === 0) return undefined
+  const scale = girth / hips.girth
+  const mean = radii.reduce((sum, radius) => sum + radius, 0) / radii.length
+  return radii.map((radius) => (mean + (radius - mean) * (1 - t)) * scale)
+}
+
+/** Колец расклёшенного низа от бёдер до подола. */
+const HEM_RING_COUNT = 6
+
+/**
  * Расклёшенный низ юбки или платья от линии бёдер до подола.
  * Чем ниже кольцо и шире клёш, тем глубже складки — ткань свободно висит.
  */
@@ -245,11 +261,13 @@ function hemRings(
   const { hipsY } = body.landmarks
   const hipsEase = easeAt(eases, hipsY, spec.baseEaseCm)
   const hips = sectionAt(body.parts.torso.sections, hipsY)
-  const hipsGirth = dress(hips, hipsEase).girth
+  const dressedHips = dress(hips, hipsEase)
+  const hipsGirth = dressedHips.girth
   const hemY = hem.y(body.landmarks, body.heightCm)
-  const steps = 4
-  return Array.from({ length: steps }, (_, index) => {
-    const t = (steps - index) / steps
+  return Array.from({ length: HEM_RING_COUNT }, (_, index) => {
+    // Кольца чаще у бёдер и реже к подолу: шаг растёт плавно от частых сечений туловища,
+    // иначе сплайн между коротким и длинным пролётом даёт перехлёст ткани у бёдер.
+    const t = ((HEM_RING_COUNT - index) / HEM_RING_COUNT) ** 2
     const y = hipsY - (hipsY - hemY) * t
     const section: Section = {
       y,
@@ -258,6 +276,7 @@ function hemRings(
       depthRatio: 0.8,
       centerX: 0,
       centerZ: hips.centerZ,
+      radii: hemOutline(dressedHips, hipsGirth * (1 + hem.flare * t) + SKIRT_LEG_ROOM_CM * t, t),
     }
     const ring = toRing(section, color(y), foldDepthFor(hipsEase) + hem.flare * 6 * t)
     const clearance = Math.max(clampEase(hipsEase) / (2 * Math.PI), RADIAL_CLEARANCE_CM)
@@ -483,7 +502,7 @@ export function buildGarment(
   mode: ColorMode,
   title = '',
 ): GarmentPart[] {
-  const spec = GARMENT_SPECS[category]
+  const spec = specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title))
   const fabric = fabricFor(category, title)
   const drape = drapeFor(fabric)
   const eases = zoneEases(option, body.landmarks, spec.baseEaseCm)
