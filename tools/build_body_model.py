@@ -11,7 +11,8 @@
 - вершины и треугольники группы «body» (без глаз, зубов, ресниц и вспомогательной геометрии);
 - центры суставов (joint-*): по ним фронтенд находит уровни колена, локтя, плеча и т. д.;
 - морфы: пол (поровну из трёх этнических вариантов, чтобы тело не изображало конкретную
-  внешность, с подтянутым спортивным тонусом мышц — MUSCLE_TONE), вес, обхваты груди,
+  внешность, с подтянутым тонусом мышц — MUSCLE_TONE — и «идеальными пропорциями» —
+  IDEAL_PROPORTIONS), вес, обхваты груди,
   талии и бёдер;
 - номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей;
 - области кожи для шейдера (губы, кончики пальцев) — по весам мышцы рта и фаланг скелета
@@ -53,9 +54,47 @@ DELTA_EPSILON_CM = 0.02
 ETHNICITIES = ("african", "asian", "caucasian")
 GENDERS = ("female", "male")
 MEASURES = ("bust", "waist", "hips")
-# Мышечный тонус всех тел: доля морфа «максимум мышц» MakeHuman поверх среднего тонуса.
-# Половина даёт подтянутую спортивную фигуру без культуристского рельефа.
-MUSCLE_TONE = 0.5
+# Мышечный тонус: доля морфа «максимум мышц» MakeHuman поверх среднего тонуса. У мужской
+# фигуры половина — подтянутая спортивная фигура без культуристского рельефа; у женской
+# меньше — стройная, без «накачанных» плеч и бёдер.
+MUSCLE_TONE = {"female": 0.2, "male": 0.5}
+# Доля морфа «идеальные пропорции» MakeHuman: длиннее ноги и шея, голова чуть меньше
+# относительно роста, тоньше запястья и щиколотки — как у фигуры с модельными пропорциями.
+# Рост и обхваты потом всё равно подгоняются под мерки во фронтенде.
+IDEAL_PROPORTIONS = 0.7
+# Доводка лица и кистей у всех фигур (морфы MakeHuman и их доли): пальцы сведены вместе,
+# а не растопырены, губы тоньше, верхнее веко чуть ниже — взгляд спокойный, а не испуганный.
+REFINEMENTS = {
+    "armslegs/l-hand-fingers-distance-decr": 1.0,
+    "armslegs/r-hand-fingers-distance-decr": 1.0,
+    "mouth/mouth-upperlip-volume-decr": 0.8,
+    "mouth/mouth-lowerlip-volume-decr": 0.9,
+    "eyes/l-eye-height2-decr": 0.5,
+    "eyes/r-eye-height2-decr": 0.5,
+}
+# Черты привлекательной фигуры по полу (морфы MakeHuman и их доли). Обхваты груди, талии и
+# бёдер и рост всё равно подгоняются под мерки, поэтому меняются только места, которых мерки
+# не задают: у мужской фигуры — V-силуэт и более сухое лицо, у женской — тоньше шея, руки и
+# ноги, плоский живот, чуть округлее ягодицы и изящнее лицо.
+SIDES = ("l", "r")
+FIGURE = {
+    "male": {
+        "torso/torso-vshape-incr": 0.6,
+        "head/head-fat-decr": 0.4,
+        **{f"cheek/{side}-cheek-volume-decr": 0.4 for side in SIDES},
+    },
+    "female": {
+        "neck/neck-scale-horiz-decr": 0.4,
+        "head/head-fat-decr": 0.5,
+        "stomach/stomach-pregnant-decr": 0.5,
+        "buttocks/buttocks-volume-incr": 0.3,
+        **{f"cheek/{side}-cheek-volume-decr": 0.5 for side in SIDES},
+        **{f"armslegs/{side}-upperarm-fat-decr": 0.5 for side in SIDES},
+        **{f"armslegs/{side}-lowerarm-fat-decr": 0.3 for side in SIDES},
+        **{f"armslegs/{side}-upperleg-fat-decr": 0.3 for side in SIDES},
+        **{f"armslegs/{side}-lowerleg-fat-decr": 0.3 for side in SIDES},
+    },
+}
 
 # Части тела: номер в файле и признаки костей, которые к ней относятся.
 PART_IDS = {
@@ -327,12 +366,20 @@ def build_targets() -> dict[str, dict[int, Vec]]:
         ethnic = [
             load_target(f"macrodetails/{e}-{gender}-young.target") for e in ETHNICITIES
         ]
-        # Тонус входит в морф пола: все фигуры подтянутые, а вес и обхваты из мерок
-        # накладываются поверх и подгоняются как раньше.
+        # Тонус и пропорции входят в морф пола: все фигуры подтянутые и стройные, а вес
+        # и обхваты из мерок накладываются поверх и подгоняются как раньше.
         muscle = load_target(
             f"macrodetails/universal-{gender}-young-maxmuscle-averageweight.target"
         )
-        targets[f"{gender}"] = add_targets(average_targets(ethnic), muscle, MUSCLE_TONE)
+        proportions = load_target(
+            f"macrodetails/proportions/{gender}-young-averagemuscle-averageweight-"
+            "idealproportions.target"
+        )
+        toned = add_targets(average_targets(ethnic), muscle, MUSCLE_TONE[gender])
+        shaped = add_targets(toned, proportions, IDEAL_PROPORTIONS)
+        for name, share in {**REFINEMENTS, **FIGURE[gender]}.items():
+            shaped = add_targets(shaped, load_target(f"{name}.target"), share)
+        targets[f"{gender}"] = shaped
         for weight in ("min", "max"):
             targets[f"{gender}-weight-{weight}"] = load_target(
                 f"macrodetails/universal-{gender}-young-averagemuscle-{weight}weight.target"
