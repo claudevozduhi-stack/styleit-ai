@@ -74,19 +74,21 @@ REFINEMENTS = {
 }
 # Черты привлекательной фигуры по полу (морфы MakeHuman и их доли). Обхваты груди, талии и
 # бёдер и рост всё равно подгоняются под мерки, поэтому меняются только места, которых мерки
-# не задают: у мужской фигуры — V-силуэт и более сухое лицо, у женской — тоньше шея, руки и
-# ноги, плоский живот, чуть округлее ягодицы и изящнее лицо.
+# не задают: у мужской фигуры — выраженный V-силуэт, подтянутый живот и более сухое лицо, у
+# женской — тоньше шея, руки и ноги, плоский живот, чуть округлее ягодицы и изящнее лицо.
+# Живот дополнительно выравнивается при подгонке (frontend/src/features/avatar/bellyShape.ts).
 SIDES = ("l", "r")
 FIGURE = {
     "male": {
-        "torso/torso-vshape-incr": 0.6,
+        "torso/torso-vshape-incr": 0.8,
+        "stomach/stomach-pregnant-decr": 0.6,
         "head/head-fat-decr": 0.4,
         **{f"cheek/{side}-cheek-volume-decr": 0.4 for side in SIDES},
     },
     "female": {
         "neck/neck-scale-horiz-decr": 0.4,
         "head/head-fat-decr": 0.5,
-        "stomach/stomach-pregnant-decr": 0.5,
+        "stomach/stomach-pregnant-decr": 0.8,
         "buttocks/buttocks-volume-incr": 0.3,
         **{f"cheek/{side}-cheek-volume-decr": 0.5 for side in SIDES},
         **{f"armslegs/{side}-upperarm-fat-decr": 0.5 for side in SIDES},
