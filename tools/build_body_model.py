@@ -72,6 +72,29 @@ REFINEMENTS = {
     "eyes/l-eye-height2-decr": 0.5,
     "eyes/r-eye-height2-decr": 0.5,
 }
+# Черты привлекательной фигуры по полу (морфы MakeHuman и их доли). Обхваты груди, талии и
+# бёдер и рост всё равно подгоняются под мерки, поэтому меняются только места, которых мерки
+# не задают: у мужской фигуры — V-силуэт и более сухое лицо, у женской — тоньше шея, руки и
+# ноги, плоский живот, чуть округлее ягодицы и изящнее лицо.
+SIDES = ("l", "r")
+FIGURE = {
+    "male": {
+        "torso/torso-vshape-incr": 0.6,
+        "head/head-fat-decr": 0.4,
+        **{f"cheek/{side}-cheek-volume-decr": 0.4 for side in SIDES},
+    },
+    "female": {
+        "neck/neck-scale-horiz-decr": 0.4,
+        "head/head-fat-decr": 0.5,
+        "stomach/stomach-pregnant-decr": 0.5,
+        "buttocks/buttocks-volume-incr": 0.3,
+        **{f"cheek/{side}-cheek-volume-decr": 0.5 for side in SIDES},
+        **{f"armslegs/{side}-upperarm-fat-decr": 0.5 for side in SIDES},
+        **{f"armslegs/{side}-lowerarm-fat-decr": 0.3 for side in SIDES},
+        **{f"armslegs/{side}-upperleg-fat-decr": 0.3 for side in SIDES},
+        **{f"armslegs/{side}-lowerleg-fat-decr": 0.3 for side in SIDES},
+    },
+}
 
 # Части тела: номер в файле и признаки костей, которые к ней относятся.
 PART_IDS = {
@@ -354,7 +377,7 @@ def build_targets() -> dict[str, dict[int, Vec]]:
         )
         toned = add_targets(average_targets(ethnic), muscle, MUSCLE_TONE[gender])
         shaped = add_targets(toned, proportions, IDEAL_PROPORTIONS)
-        for name, share in REFINEMENTS.items():
+        for name, share in {**REFINEMENTS, **FIGURE[gender]}.items():
             shaped = add_targets(shaped, load_target(f"{name}.target"), share)
         targets[f"{gender}"] = shaped
         for weight in ("min", "max"):
