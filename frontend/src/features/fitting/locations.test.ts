@@ -6,9 +6,11 @@ import {
   FITTING_LOCATION_ORDER,
   LOCATIONS,
   SHADOW_MIN_ELEVATION_DEG,
+  SMALL_SCREEN_MAX_WIDTH_PX,
   bearingVector,
   isFittingLocation,
   locationQueryKey,
+  panoramaBackgroundUrl,
   panoramaTurnDeg,
   sunLightPosition,
   turnedBearing,
@@ -24,8 +26,17 @@ describe('locations', () => {
     for (const location of places) {
       const look = LOCATIONS[location].panorama
       expect(look?.backgroundUrl).toBe(`/locations/${location}-background.jpg`)
+      expect(look?.backgroundSmallUrl).toBe(`/locations/${location}-background-small.jpg`)
       expect(look?.lightingUrl).toBe(`/locations/${location}-lighting.hdr`)
     }
+  })
+
+  it('на телефоне берёт лёгкий фон, на широком экране — полный', () => {
+    const look = LOCATIONS.park.panorama!
+    expect(panoramaBackgroundUrl(look, 390)).toBe(look.backgroundSmallUrl)
+    expect(panoramaBackgroundUrl(look, SMALL_SCREEN_MAX_WIDTH_PX)).toBe(look.backgroundSmallUrl)
+    expect(panoramaBackgroundUrl(look, SMALL_SCREEN_MAX_WIDTH_PX + 1)).toBe(look.backgroundUrl)
+    expect(panoramaBackgroundUrl(look, 1440)).toBe(look.backgroundUrl)
   })
 
   it('принимает только известные локации', () => {

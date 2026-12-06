@@ -15,7 +15,6 @@ import type { MeshData } from '../avatar/loft'
 import { eyePlacements, type EyePlacement } from '../avatar/humanEyes'
 import { buildHair, type HairMeshData } from '../avatar/hair'
 import { fitHuman } from '../avatar/humanFit'
-import { loadHumanModel } from '../avatar/humanLoader'
 import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
@@ -31,6 +30,7 @@ import { bodyMeshes, outfitSceneData } from './scene'
 import { CM_TO_M } from './studio'
 import { loadLocationAssets, type LocationAssets } from './locationAssets'
 import { LocationBackdrop, LocationEnvironment, LocationSun } from './LocationMeshes'
+import { humanModelQuery } from './preload'
 import { LOCATIONS, locationQueryKey, type FittingLocation, type PanoramaLook } from './locations'
 
 /** Цвет за пределами циклорамы — как верх её стены. */
@@ -197,11 +197,7 @@ function sceneBody(measurements: Measurements, model: HumanModel | undefined): S
 export default function FittingScene(props: FittingSceneProps) {
   const { measurements, garments, colorMode, skinTone, location } = props
   const place = useLocationPlace(location)
-  const human = useQuery({
-    queryKey: ['human-model'],
-    queryFn: () => loadHumanModel(),
-    staleTime: Infinity,
-  })
+  const human = useQuery(humanModelQuery())
   const {
     body,
     bodyData: bareBody,

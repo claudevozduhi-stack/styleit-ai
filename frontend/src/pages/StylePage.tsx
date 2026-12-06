@@ -7,6 +7,7 @@ import { api, toApiMeasurements } from '../api/client'
 import { ColorTypePanel } from '../components/ColorTypePanel'
 import { EmptyState, PageHeader } from '../components/PageHeader'
 import { OCCASION_LABELS, STYLE_LABELS } from '../features/capsule/labels'
+import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
 import { getClientId, loadColorType, loadMeasurements, saveCapsule } from '../storage/localStore'
 import type { Occasion } from '../types/analysis'
 import type { Style } from '../types/catalog'
@@ -106,6 +107,7 @@ export function StylePage() {
             {mutation.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {mutation.isPending ? 'ИИ подбирает образы…' : 'Собрать капсулу'}
           </button>
+          <ServerWakeNotice />
           {mutation.isError && (
             <p role="alert" className="alert-error">
               {mutation.error.message}

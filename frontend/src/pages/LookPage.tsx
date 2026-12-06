@@ -14,11 +14,12 @@ import { useSkinTone } from '../features/fitting/useSkinTone'
 import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { SceneGarment } from '../features/fitting/layers'
+import { loadFittingScene, usePreloadFittingRoom } from '../features/fitting/preload'
 import { loadCapsule, loadColorType, loadMeasurements } from '../storage/localStore'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
 import type { Measurements } from '../types/body'
 
-const FittingScene = lazy(() => import('../features/fitting/FittingScene'))
+const FittingScene = lazy(loadFittingScene)
 
 /** Ищет образ из адреса среди сочетаний сохранённой капсулы. */
 function loadOutfit(id: string): Outfit | undefined {
@@ -67,6 +68,8 @@ export function LookPage() {
   const [colorMode, setColorMode] = useState<ColorMode>('product')
   const [skinTone, setSkinTone] = useSkinTone()
   const [location, setLocation] = useFittingLocation()
+  // Код сцены и модель тела качаются параллельно, не дожидаясь друг друга.
+  usePreloadFittingRoom()
   const sizes = useOutfitSizes(outfit, measurements)
   // Переход с карточки внизу капсулы: открываем образ сверху, с 3D-фигуры.
   // Фигурные скобки обязательны: в новых браузерах scrollTo возвращает Promise, а React

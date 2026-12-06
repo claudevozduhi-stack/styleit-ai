@@ -5,8 +5,12 @@ import { ItemCard } from '../features/capsule/ItemCard'
 import { OutfitCard } from '../features/capsule/OutfitCard'
 import { formatKzt } from '../features/capsule/labels'
 import { bestOutfits, capsuleItems } from '../features/capsule/outfits'
+import { usePreloadFittingRoom } from '../features/fitting/preload'
 import { loadCapsule, loadColorType } from '../storage/localStore'
 import type { Estimate } from '../types/analysis'
+
+/** Пауза перед предзагрузкой примерки: сначала отрисовывается сама капсула. */
+const CAPSULE_PRELOAD_DELAY_MS = 1500
 
 /** Итог сметы: каждая вещь считается один раз. */
 function EstimateCard({ estimate }: { estimate: Estimate }) {
@@ -32,6 +36,8 @@ function EstimateCard({ estimate }: { estimate: Estimate }) {
 /** Страница капсулы. Показывает последнюю собранную капсулу из браузера. */
 export function CapsulePage() {
   const capsule = loadCapsule()
+  // Пока человек смотрит образы, заранее качаем 3D-примерку: переход в неё будет быстрее.
+  usePreloadFittingRoom(capsule !== null, CAPSULE_PRELOAD_DELAY_MS)
   if (!capsule) {
     return (
       <EmptyState>

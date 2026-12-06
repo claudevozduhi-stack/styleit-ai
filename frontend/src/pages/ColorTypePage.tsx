@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Swatch } from '../components/Swatch'
+import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
 import { loadColorType, saveColorType } from '../storage/localStore'
 import type { ColorAnalysis } from '../types/analysis'
 
@@ -104,6 +105,7 @@ export function ColorTypePage() {
             >
               {mutation.isPending ? 'Определяем…' : 'Определить цветотип'}
             </button>
+            <ServerWakeNotice />
             {mutation.isError && (
               <p role="alert" className="alert-error">
                 {mutation.error.message}
