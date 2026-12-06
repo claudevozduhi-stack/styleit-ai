@@ -7,7 +7,7 @@ import {
   type Texture,
 } from 'three'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
-import type { PanoramaLook } from './locations'
+import { panoramaBackgroundUrl, type PanoramaLook } from './locations'
 
 /** Текстуры локации, готовые для сцены. */
 export interface LocationAssets {
@@ -22,9 +22,11 @@ export interface LocationAssets {
  * текстом: сцена останется в студии и покажет сообщение.
  */
 export async function loadLocationAssets(look: PanoramaLook): Promise<LocationAssets> {
+  // Размер фона выбирается один раз при загрузке: поворот телефона не перекачивает файл.
+  const backgroundUrl = panoramaBackgroundUrl(look, window.innerWidth)
   try {
     const [background, lighting] = await Promise.all([
-      new TextureLoader().loadAsync(look.backgroundUrl),
+      new TextureLoader().loadAsync(backgroundUrl),
       new HDRLoader().loadAsync(look.lightingUrl),
     ])
     background.colorSpace = SRGBColorSpace
@@ -33,7 +35,7 @@ export async function loadLocationAssets(look: PanoramaLook): Promise<LocationAs
     lighting.mapping = EquirectangularReflectionMapping
     return { background, lighting }
   } catch (error) {
-    console.error('Не удалось загрузить локацию', look.backgroundUrl, error)
+    console.error('Не удалось загрузить локацию', backgroundUrl, error)
     // Подробности уже в консоли, пользователю — понятный текст.
     throw new Error('Не удалось загрузить локацию, показываем студию.')
   }

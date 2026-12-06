@@ -1,8 +1,10 @@
 """Сборка локаций 3D-примерки из панорам HDRI открытой библиотеки Poly Haven (CC0 1.0).
 
-Каждая локация — одна панорама 4K (.hdr), из неё получаются два файла:
+Каждая локация — одна панорама 4K (.hdr), из неё получаются три файла:
 - фон: JPG 4096×2048 (sRGB), который сцена натягивает на «заземлённую» сферу
   (GroundedSkybox из three.js), чтобы манекен стоял на земле снимка;
+- лёгкий фон: тот же кадр 2048×1024 для телефонов — весит в несколько раз меньше, а на
+  маленьком экране разница в чёткости не видна;
 - свет: маленькая панорама 512×256 (.hdr, линейные значения), из которой three.js строит
   рассеянный свет и отражения на манекене и ткани.
 
@@ -42,6 +44,8 @@ BASE_URL = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k"
 
 # Размер фона: 4096 px — наибольшая сторона текстуры, которую гарантированно берут телефоны.
 BACKGROUND_SIZE = (4096, 2048)
+# Лёгкий фон для узких экранов (выбор размера — panoramaBackgroundUrl в locations.ts).
+BACKGROUND_SMALL_SIZE = (2048, 1024)
 # Размер панорамы света: для размытого отражённого света больше не нужно.
 LIGHTING_SIZE = (512, 256)
 # Средняя яркость кадра после экспозиции, как «серая карта» 18 % у фотографа.
@@ -263,10 +267,13 @@ def build(source: LocationSource) -> None:
     panorama *= white_balance(panorama, source.white_balance)
     panorama *= exposure_scale(panorama, source.exposure_ev)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    background = linear_to_srgb(aces_film(downsample(panorama, BACKGROUND_SIZE)))
-    Image.fromarray(np.round(background * 255).astype(np.uint8)).save(
-        OUT_DIR / f"{source.location}-background.jpg", quality=JPEG_QUALITY, optimize=True
-    )
+    for size, suffix in ((BACKGROUND_SIZE, ""), (BACKGROUND_SMALL_SIZE, "-small")):
+        background = linear_to_srgb(aces_film(downsample(panorama, size)))
+        Image.fromarray(np.round(background * 255).astype(np.uint8)).save(
+            OUT_DIR / f"{source.location}-background{suffix}.jpg",
+            quality=JPEG_QUALITY,
+            optimize=True,
+        )
     lighting = downsample(panorama, LIGHTING_SIZE)
     (OUT_DIR / f"{source.location}-lighting.hdr").write_bytes(encode_hdr(lighting))
     azimuth, elevation, share = sun_direction(lighting)

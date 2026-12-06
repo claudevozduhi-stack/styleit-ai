@@ -9,13 +9,15 @@ import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
 import { useSkinTone } from '../features/fitting/useSkinTone'
 import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
+import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
 import type { ColorMode } from '../features/fitting/garment'
 import type { SceneGarment } from '../features/fitting/layers'
+import { loadFittingScene, usePreloadFittingRoom } from '../features/fitting/preload'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
 import type { SizeOption } from '../types/analysis'
 import type { Product } from '../types/catalog'
 
-const FittingScene = lazy(() => import('../features/fitting/FittingScene'))
+const FittingScene = lazy(loadFittingScene)
 
 /** Ищет товар среди вещей сохранённой капсулы. */
 function findCapsuleProduct(productId: number): Product | undefined {
@@ -47,6 +49,8 @@ export function FittingRoomPage() {
   const [colorMode, setColorMode] = useState<ColorMode>('fit')
   const [skinTone, setSkinTone] = useSkinTone()
   const [location, setLocation] = useFittingLocation()
+  // Код сцены и модель тела качаются параллельно, не дожидаясь друг друга.
+  usePreloadFittingRoom()
 
   const query = useQuery({
     queryKey: ['size', productId, measurements],
@@ -74,7 +78,14 @@ export function FittingRoomPage() {
   if (!product) {
     return <Notice text="Этой вещи нет в вашей капсуле." to="/capsule" link="Вернуться к капсуле" />
   }
-  if (query.isPending) return <p className="py-20 text-center text-stone">Считаем посадку…</p>
+  if (query.isPending) {
+    return (
+      <div className="flex flex-col items-center gap-4 py-20">
+        <p className="text-stone">Считаем посадку…</p>
+        <ServerWakeNotice />
+      </div>
+    )
+  }
   if (query.isError) {
     return (
       <p role="alert" className="alert-error">

@@ -27,6 +27,8 @@ export interface Bearing {
 export interface PanoramaLook {
   /** Файлы из frontend/public/locations: фон (JPG) и свет (HDR). */
   backgroundUrl: string
+  /** Тот же фон вдвое меньше по каждой стороне (2048×1024) — для телефонов. */
+  backgroundSmallUrl: string
   lightingUrl: string
   /**
    * Высота камеры, снявшей панораму, над землёй (м): с такой высоты сфера фона
@@ -61,6 +63,7 @@ export const LOCATIONS: Record<FittingLocation, LocationInfo> = {
     label: 'Улица',
     panorama: {
       backgroundUrl: '/locations/street-background.jpg',
+      backgroundSmallUrl: '/locations/street-background-small.jpg',
       lightingUrl: '/locations/street-lighting.hdr',
       photoHeightM: 1.7,
       facingDeg: 0,
@@ -74,6 +77,7 @@ export const LOCATIONS: Record<FittingLocation, LocationInfo> = {
     label: 'Лофт',
     panorama: {
       backgroundUrl: '/locations/loft-background.jpg',
+      backgroundSmallUrl: '/locations/loft-background-small.jpg',
       lightingUrl: '/locations/loft-lighting.hdr',
       photoHeightM: 1.6,
       facingDeg: 162,
@@ -87,6 +91,7 @@ export const LOCATIONS: Record<FittingLocation, LocationInfo> = {
     label: 'Парк',
     panorama: {
       backgroundUrl: '/locations/park-background.jpg',
+      backgroundSmallUrl: '/locations/park-background-small.jpg',
       lightingUrl: '/locations/park-lighting.hdr',
       photoHeightM: 1.7,
       facingDeg: 18,
@@ -96,6 +101,17 @@ export const LOCATIONS: Record<FittingLocation, LocationInfo> = {
       environmentIntensity: 1,
     },
   },
+}
+
+/**
+ * Наибольшая ширина окна (CSS-пиксели), при которой берётся лёгкий фон: телефоны и узкие
+ * планшеты. На таком экране фон 2048 px не отличить от 4096 px, а грузится он в 3–4 раза быстрее.
+ */
+export const SMALL_SCREEN_MAX_WIDTH_PX = 768
+
+/** Адрес фона панорамы под ширину окна: лёгкий на узком экране, полный на широком. */
+export function panoramaBackgroundUrl(look: PanoramaLook, viewportWidthPx: number): string {
+  return viewportWidthPx <= SMALL_SCREEN_MAX_WIDTH_PX ? look.backgroundSmallUrl : look.backgroundUrl
 }
 
 /** Проверка значения из хранилища: старое или повреждённое значение не ломает сцену. */

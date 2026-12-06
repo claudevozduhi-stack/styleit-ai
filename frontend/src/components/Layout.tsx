@@ -2,6 +2,7 @@
 import { LifeBuoy, Menu, Palette, Ruler, ShoppingBag, X } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useServerWarmup } from '../features/server/serverWake'
 
 /** Адрес шага «Цветотип»: в шапке на него ведёт отдельная кнопка. */
 const COLOR_TYPE_PATH = '/color-type'
@@ -240,6 +241,8 @@ function Footer() {
 /** Оборачивает страницу в единый каркас. Главная занимает всю ширину экрана. */
 export function Layout({ children }: { children: ReactNode }) {
   const isHome = useLocation().pathname === '/'
+  // Будим сервер сразу при открытии любой страницы: пока человек вводит мерки, он проснётся.
+  useServerWarmup()
   return (
     <div className="flex min-h-screen flex-col">
       <Header />

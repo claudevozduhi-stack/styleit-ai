@@ -1,21 +1,41 @@
 // Тесты каркаса: мобильное меню открывается и закрывается, иконки ведут на свои страницы.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Layout } from './Layout'
 
 /** Рисует каркас с пустой страницей по заданному адресу. */
 function renderLayout(path = '/measurements') {
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Layout>
-        <p>Содержимое</p>
-      </Layout>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Layout>
+          <p>Содержимое</p>
+        </Layout>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
 describe('Layout', () => {
+  // Каркас будит сервер запросом /health: отвечаем на него сразу, без сети.
+  const fetchMock = vi.fn(() => Promise.resolve(Response.json({ status: 'ok' })))
+  beforeEach(() => vi.stubGlobal('fetch', fetchMock))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    fetchMock.mockClear()
+  })
+
+  it('при открытии страницы будит сервер запросом /health без данных о человеке', async () => {
+    renderLayout()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit | undefined]
+    expect(url).toMatch(/\/health$/)
+    expect(init?.body).toBeUndefined()
+    expect(JSON.stringify(init?.headers ?? {})).not.toContain('X-Client-Id')
+  })
+
   it('открывает мобильное меню и закрывает его после выбора пункта', () => {
     renderLayout()
     const toggle = screen.getByRole('button', { name: 'Открыть меню' })
