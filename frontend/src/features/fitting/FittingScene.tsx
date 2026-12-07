@@ -12,7 +12,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Measurements } from '../../types/body'
 import type { MeshData } from '../avatar/loft'
-import { smoothFace } from '../avatar/faceSmoothing'
+import { eyePlacements, type EyePlacement } from '../avatar/humanEyes'
 import { fitHuman, type FittedHuman } from '../avatar/humanFit'
 import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
@@ -21,7 +21,7 @@ import { underwearDistance } from '../avatar/underwear'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
 import { Hair } from './HairMeshes'
 import type { HairLook } from './useHairLook'
-import { SkinMesh } from './HumanMeshes'
+import { Eyes, SkinMesh } from './HumanMeshes'
 import { SKIN_TONES, type SkinTone } from './skinTone'
 import { Cyclorama, FloorShadow } from './StudioMeshes'
 import type { ColorMode } from './garment'
@@ -159,25 +159,25 @@ function useLocationPlace(
   return look && assets.data ? { assets: assets.data, look } : null
 }
 
-/** Тело сцены: модель для одежды, сетки кожи и подогнанное тело для причёски. */
+/** Тело сцены: модель для одежды, сетки кожи, глаза и подогнанное тело для причёски. */
 interface SceneBody {
   body: BodyModel
   bodyData: MeshData[]
-  /** Подогнанное тело MakeHuman; у процедурной фигуры (без волос) — null. */
+  eyes: EyePlacement[]
+  /** Подогнанное тело MakeHuman; у процедурной фигуры (без глаз и волос) — null. */
   fitted: FittedHuman | null
 }
 
 /**
- * Модель тела, его сетки и волосы: подогнанное тело MakeHuman с гладким лицом манекена,
- * если модель загружена, иначе процедурная фигура без волос.
+ * Модель тела, его сетки, глаза и волосы: подогнанное тело MakeHuman, если модель
+ * загружена, иначе процедурная фигура без лица, глаз и волос.
  */
 function sceneBody(measurements: Measurements, model: HumanModel | undefined): SceneBody {
   if (!model) {
     const body = buildBodyModel(measurements)
-    return { body, bodyData: bodyMeshes(body), fitted: null }
+    return { body, bodyData: bodyMeshes(body), eyes: [], fitted: null }
   }
   const fitted = fitHuman(model, measurements)
-  const face = smoothFace(model, fitted.positions)
   return {
     body: humanBodyModel(model, fitted),
     bodyData: [
@@ -186,9 +186,9 @@ function sceneBody(measurements: Measurements, model: HumanModel | undefined): S
         fitted.positions,
         BODY_VERTEX_COLOR,
         underwearDistance(model, fitted, measurements.gender),
-        face,
       ),
     ],
+    eyes: eyePlacements(model, fitted.positions),
     fitted,
   }
 }
@@ -204,6 +204,7 @@ export default function FittingScene(props: FittingSceneProps) {
   const {
     body,
     bodyData: bareBody,
+    eyes,
     fitted,
   } = useMemo(() => sceneBody(measurements, human.data), [measurements, human.data])
   // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
@@ -266,8 +267,9 @@ export default function FittingScene(props: FittingSceneProps) {
       <group scale={CM_TO_M}>
         <FloorShadow casters={casters} />
         {bodyData.map((data, index) => (
-          <SkinMesh key={`body-${index}`} data={data} look={look} />
+          <SkinMesh key={`body-${index}`} data={data} look={look} eyes={eyes} />
         ))}
+        <Eyes eyes={eyes} iris={look.iris} />
         {human.data && fitted && (
           <Hair
             model={human.data}

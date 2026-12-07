@@ -1,7 +1,6 @@
 // Сетка анатомического тела для сцены: только вершины тела (без центров суставов),
 // сглаженные нормали, мягкое затенение впадин (замена ambient occlusion) и области кожи
 // для шейдера. Чистые функции без three.js.
-import type { FaceSurface } from './faceSmoothing'
 import type { MeshData, Rgb } from './loft'
 import type { HumanModel } from './humanModel'
 import { NO_UNDERWEAR_CM } from './underwear'
@@ -154,47 +153,22 @@ export function skinAttributes(
 }
 
 /**
- * Гладкое лицо манекена (avatar/faceSmoothing.ts): на лице нормали берутся от гладкого
- * рельефа, а впадин и выпуклостей нет — под поверхностью сложены нос, губы и веки, и их
- * треугольники не должны давать тени и бликов. На краю лица — плавный переход по подвижности.
- */
-function applyFaceSurface(face: FaceSurface, normals: Float32Array, depth: Float32Array): void {
-  face.weights.forEach((weight, vertex) => {
-    if (weight <= 0) return
-    const blended = [0, 1, 2].map(
-      (axis) =>
-        (normals[vertex * 3 + axis] as number) * (1 - weight) +
-        (face.normals[vertex * 3 + axis] as number) * weight,
-    ) as [number, number, number]
-    const length = Math.hypot(...blended) || 1
-    normals.set(
-      blended.map((value) => value / length),
-      vertex * 3,
-    )
-    depth[vertex] = (depth[vertex] as number) * (1 - weight)
-  })
-}
-
-/**
  * Сетка подогнанного тела; positions — вершины после fitHuman (в см, с центрами суставов).
  * color умножается на затенение впадин; в сцене это белый, а тон кожи задаёт материал,
  * чтобы смена тона не пересчитывала сетку. underwear — расстояния до края белья по
- * вершинам (avatar/underwear.ts); null — без белья (только для тестов формы тела). face —
- * гладкое лицо манекена (avatar/faceSmoothing.ts) или null — лицо как у модели.
+ * вершинам (avatar/underwear.ts); null — без белья (только для тестов формы тела).
  */
 export function humanMeshData(
   model: HumanModel,
   positions: Float32Array,
   color: Rgb,
   underwear: Float32Array | null = null,
-  face: FaceSurface | null = null,
 ): MeshData {
   const count = model.vertexCount
   const body = positions.slice(0, count * 3)
   const indices = Uint32Array.from(model.indices)
   const normals = vertexNormals(body, indices, count)
   const depth = surfaceDepth(body, indices, normals, count)
-  if (face) applyFaceSurface(face, normals, depth)
   const shade = cavityShading(depth)
   const colors = new Float32Array(count * 3)
   for (let vertex = 0; vertex < count; vertex += 1) {
