@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { loadMeasurements } from '../storage/localStore'
+import { loadHairStyle, loadMeasurements } from '../storage/localStore'
 import { MeasurementsPage } from './MeasurementsPage'
 
 /** Рендерит страницу мерок внутри роутера (на ней есть ссылка на следующий шаг). */
@@ -98,5 +98,36 @@ describe('MeasurementsPage: кнопка «Дальше»', () => {
     expect(screen.queryByText('Шаг «Цветотип»')).toBeNull()
     expect(screen.getByRole('button', { name: 'Сохранить' })).toBeInTheDocument()
     expect(loadMeasurements()).toBeNull()
+  })
+})
+
+describe('MeasurementsPage: каталог причёсок', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('показывает причёски фигуры и сразу запоминает выбор', () => {
+    renderPage()
+    const catalog = screen.getByRole('group', { name: 'Причёска' })
+    expect(within(catalog).getByRole('button', { name: /До плеч/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(within(catalog).getByRole('button', { name: /Кудрявые/ }))
+    expect(loadHairStyle()).toBe('curly')
+    expect(within(catalog).getByRole('button', { name: /Кудрявые/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('у мужской фигуры — мужские причёски', () => {
+    renderPage()
+    fireEvent.click(screen.getByLabelText('Мужская'))
+    const catalog = screen.getByRole('group', { name: 'Причёска' })
+    expect(within(catalog).getByRole('button', { name: /Лысая/ })).toBeInTheDocument()
+    expect(within(catalog).queryByRole('button', { name: /Пучок/ })).toBeNull()
+    expect(within(catalog).getByRole('button', { name: /Классика/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 })

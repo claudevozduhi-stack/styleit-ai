@@ -2,7 +2,15 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { loadMeasurements, saveMeasurements } from '../storage/localStore'
+import {
+  loadHairColor,
+  loadHairStyle,
+  loadMeasurements,
+  saveHairStyle,
+  saveMeasurements,
+} from '../storage/localStore'
+import { resolveHairStyle, type HairStyleId } from '../features/avatar/hairStyles'
+import { HairstylePicker } from '../features/measurements/HairstylePicker'
 import {
   FIELDS,
   toFormValues,
@@ -34,6 +42,9 @@ export function MeasurementsPage() {
   const navigate = useNavigate()
   const saved = loadMeasurements()
   const [gender, setGender] = useState<BodyGender>(saved?.gender ?? 'female')
+  // Причёска хранится сразу при выборе; у другой фигуры показывается её причёска по умолчанию.
+  const [hairStyleId, setHairStyleId] = useState<string | null>(loadHairStyle)
+  const [hairColor] = useState(loadHairColor)
   const [values, setValues] = useState<FormValues>(() => toFormValues(saved))
   const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({})
   // «Сохранено» на кнопке, пока мерки не поменяли после сохранения.
@@ -62,6 +73,11 @@ export function MeasurementsPage() {
     setGender(nextGender)
     setJustSaved(false)
     if (selectedSize !== null) applySize(nextGender, selectedSize)
+  }
+
+  function handleHairSelect(id: HairStyleId) {
+    setHairStyleId(id)
+    saveHairStyle(id)
   }
 
   /** Проверяет и сохраняет мерки; true — мерки верные (даже если браузер запретил запись). */
@@ -106,6 +122,12 @@ export function MeasurementsPage() {
           selectedSize={selectedSize}
           onGenderChange={handleGenderChange}
           onSizeSelect={handleSizeSelect}
+        />
+        <HairstylePicker
+          gender={gender}
+          selected={resolveHairStyle(gender, hairStyleId).id}
+          onSelect={handleHairSelect}
+          hairColor={hairColor}
         />
         <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">
           {FIELDS.map((field) => (

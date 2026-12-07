@@ -6,6 +6,7 @@ import {
   isFittingLocation,
   type FittingLocation,
 } from '../features/fitting/locations'
+import { isHairStyleId, type HairStyleId } from '../features/avatar/hairStyles'
 import type { Capsule, ColorAnalysis } from '../types/analysis'
 import { MEASUREMENT_LIMITS, type Measurements } from '../types/body'
 
@@ -17,6 +18,8 @@ const CAPSULE_KEY = `${PREFIX}capsule`
 const CLIENT_ID_KEY = `${PREFIX}client-id`
 const SKIN_TONE_KEY = `${PREFIX}skin-tone`
 const FITTING_LOCATION_KEY = `${PREFIX}fitting-location`
+const HAIR_STYLE_KEY = `${PREFIX}hairstyle`
+const HAIR_COLOR_KEY = `${PREFIX}hair-color`
 
 /** Безопасно читает значение: в приватном режиме или при запрете хранилища вернёт null. */
 function readRaw(key: string): string | null {
@@ -158,4 +161,27 @@ export function clearAllUserData(): void {
   } catch {
     // Хранилище недоступно — значит, и удалять нечего.
   }
+}
+
+/** Выбранная причёска 3D-фигуры или null, если её ещё не выбирали (или значение повреждено). */
+export function loadHairStyle(): HairStyleId | null {
+  return readJson(HAIR_STYLE_KEY, isHairStyleId)
+}
+
+export function saveHairStyle(id: HairStyleId): boolean {
+  return writeRaw(HAIR_STYLE_KEY, JSON.stringify(id))
+}
+
+/** Цвет волос «#rrggbb» из анкеты цветотипа. */
+function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+}
+
+/** Цвет волос из анкеты цветотипа или null, если цветотип ещё не определяли. */
+export function loadHairColor(): string | null {
+  return readJson(HAIR_COLOR_KEY, isHexColor)
+}
+
+export function saveHairColor(hex: string): boolean {
+  return writeRaw(HAIR_COLOR_KEY, JSON.stringify(hex))
 }

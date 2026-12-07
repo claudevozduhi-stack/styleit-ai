@@ -6,7 +6,7 @@ import { api } from '../api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Swatch } from '../components/Swatch'
 import { UNDERTONE_LABELS } from '../features/capsule/labels'
-import { loadColorType, saveColorType } from '../storage/localStore'
+import { loadColorType, saveColorType, saveHairColor } from '../storage/localStore'
 import type { ColorAnalysis, Undertone } from '../types/analysis'
 
 interface Option {
@@ -78,6 +78,8 @@ export function ColorTypePage() {
     mutationFn: () => api.colorType({ undertone, skin_hex: skin, hair_hex: hair, eye_hex: eyes }),
     onSuccess: (data) => {
       saveColorType(data)
+      // Цвет волос из анкеты красит волосы 3D-фигуры (только в этом браузере).
+      saveHairColor(hair)
       setResult(data)
     },
   })

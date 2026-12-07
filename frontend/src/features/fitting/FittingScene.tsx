@@ -13,14 +13,16 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Measurements } from '../../types/body'
 import type { MeshData } from '../avatar/loft'
 import { eyePlacements, type EyePlacement } from '../avatar/humanEyes'
-import { fitHuman } from '../avatar/humanFit'
+import { fitHuman, type FittedHuman } from '../avatar/humanFit'
 import { loadHumanModel } from '../avatar/humanLoader'
 import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
 import { underwearDistance } from '../avatar/underwear'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
+import { Hair } from './HairMeshes'
 import { Eyes, SkinMesh } from './HumanMeshes'
+import type { HairLook } from './useHairLook'
 import { SKIN_TONES, type SkinTone } from './skinTone'
 import { Cyclorama, FloorShadow } from './StudioMeshes'
 import type { ColorMode } from './garment'
@@ -51,6 +53,8 @@ export interface FittingSceneProps {
   skinTone: SkinTone
   /** Где стоит фигура: студия, улица, лофт или парк. */
   location: FittingLocation
+  /** Причёска и цвет волос. */
+  hair: HairLook
 }
 
 /** Белые вершины тела: цвет кожи задаёт материал, вершины несут только затенение впадин. */
@@ -157,15 +161,15 @@ function useLocationPlace(
 
 /**
  * Модель тела, его сетки и глаза: подогнанное тело MakeHuman, если модель загружена,
- * иначе процедурная фигура без лица и глаз.
+ * иначе процедурная фигура без лица, глаз и волос (fitted = null).
  */
 function sceneBody(
   measurements: Measurements,
   model: HumanModel | undefined,
-): { body: BodyModel; bodyData: MeshData[]; eyes: EyePlacement[] } {
+): { body: BodyModel; bodyData: MeshData[]; eyes: EyePlacement[]; fitted: FittedHuman | null } {
   if (!model) {
     const body = buildBodyModel(measurements)
-    return { body, bodyData: bodyMeshes(body), eyes: [] }
+    return { body, bodyData: bodyMeshes(body), eyes: [], fitted: null }
   }
   const fitted = fitHuman(model, measurements)
   return {
@@ -179,6 +183,7 @@ function sceneBody(
       ),
     ],
     eyes: eyePlacements(model, fitted.positions),
+    fitted,
   }
 }
 
@@ -187,7 +192,7 @@ function sceneBody(
  * Стопы стоят прямо на полу.
  */
 export default function FittingScene(props: FittingSceneProps) {
-  const { measurements, garments, colorMode, skinTone, location } = props
+  const { measurements, garments, colorMode, skinTone, location, hair } = props
   const place = useLocationPlace(location)
   const human = useQuery({
     queryKey: ['human-model'],
@@ -198,6 +203,7 @@ export default function FittingScene(props: FittingSceneProps) {
     body,
     bodyData: bareBody,
     eyes,
+    fitted,
   } = useMemo(() => sceneBody(measurements, human.data), [measurements, human.data])
   // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
   const { bodyData, garments: garmentData } = useMemo(
@@ -217,6 +223,14 @@ export default function FittingScene(props: FittingSceneProps) {
   const casters = useMemo(
     () => [...bodyData, ...garmentData.flatMap((data) => data.meshes)],
     [bodyData, garmentData],
+  )
+  // Волосы огибают надетые вещи (основные детали и воротники), а не уходят под них.
+  const hairObstacles = useMemo(
+    () =>
+      garmentData.flatMap((data) =>
+        [...data.meshes, ...data.collars].map((mesh) => mesh.positions),
+      ),
+    [garmentData],
   )
   const look = SKIN_TONES[skinTone]
   const heightM = body.heightCm * CM_TO_M
@@ -254,6 +268,15 @@ export default function FittingScene(props: FittingSceneProps) {
           <SkinMesh key={`body-${index}`} data={data} look={look} eyes={eyes} />
         ))}
         <Eyes eyes={eyes} iris={look.iris} />
+        {human.data && fitted && (
+          <Hair
+            model={human.data}
+            fitted={fitted}
+            style={hair.style}
+            color={hair.color}
+            obstacles={hairObstacles}
+          />
+        )}
         {garmentData.map((data, index) => (
           <GarmentGroup
             key={`garment-${index}`}
