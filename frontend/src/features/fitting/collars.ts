@@ -5,12 +5,13 @@
 import type { MeshData, Rgb } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import { gridMesh } from './collarGrid'
+import { isCardigan } from './neckline'
 import type { GarmentPart } from './garment'
 import type { Vec3 } from './surfacePath'
 import { distanceFromAxis, surfacePoint, torsoRings, type SurfaceRing } from './torsoSurface'
 
 /** Вид детали у горловины. */
-export type CollarKind = 'hood' | 'shirt' | 'stand' | 'lapels' | 'none'
+export type CollarKind = 'hood' | 'shirt' | 'stand' | 'mock' | 'lapels' | 'none'
 
 const FRONT = Math.PI / 2
 
@@ -18,6 +19,8 @@ const FRONT = Math.PI / 2
 export function collarKindFor(category: Category, title = ''): CollarKind {
   const hooded = /капюш|hood/i.test(title)
   if (category === 'hoodie') {
+    // Кардиган — вязаная кофта на пуговицах с вырезом, без капюшона и воротника.
+    if (isCardigan(category, title) && !hooded) return 'none'
     if (/стойк/i.test(title)) return 'stand'
     if (/отложн/i.test(title)) return 'shirt'
     // Свитшот — круглый вырез без капюшона, если капюшон не назван явно.
@@ -28,6 +31,12 @@ export function collarKindFor(category: Category, title = ''): CollarKind {
     return /жакет|пиджак|блейзер|blazer/i.test(title) ? 'lapels' : 'stand'
   }
   if (category === 'shirt') return /стойк/i.test(title) ? 'stand' : 'shirt'
+  // Футболка «с высоким воротником», водолазка — сплошная трикотажная стойка по шее.
+  if (category === 'tshirt') {
+    return /высок\S* (воротник|горлов)|водолаз|стойк|mock neck|turtleneck/i.test(title)
+      ? 'mock'
+      : 'none'
+  }
   return 'none'
 }
 
@@ -151,12 +160,15 @@ function turnDownProfile(rings: SurfaceRing[], angle: number, collar: TurnDownCo
 /** Воротник-стойка: полоса вверх по шее, чуть расходящаяся кверху. */
 const STAND = { heightCm: 5.5, flare: 0.1, frontGap: 0.06 }
 
-function standProfile(rings: SurfaceRing[], angle: number): Vec3[] {
+function standProfile(rings: SurfaceRing[], angle: number, stand = STAND): Vec3[] {
   return Array.from({ length: COLLAR_ROWS }, (_, index) => {
-    const up = STAND.heightCm * (index / (COLLAR_ROWS - 1))
-    return neckOffset(rings, angle, 0.4 + STAND.flare * up, up)
+    const up = stand.heightCm * (index / (COLLAR_ROWS - 1))
+    return neckOffset(rings, angle, 0.4 + stand.flare * up, up)
   })
 }
+
+/** Трикотажная стойка футболки: ниже, без разреза спереди, ближе к шее. */
+const MOCK_NECK = { heightCm: 4, flare: 0.02, frontGap: 0 }
 
 /** Размеры лацкана пиджака: ширина у шеи, сетка, где кончается (доля длины переда), подъём. */
 const LAPEL = { widthCm: 7.5, rows: 10, columns: 6, buttonShare: 0.45, liftCm: 0.4, rollCm: 0.9 }
@@ -221,6 +233,12 @@ export function collarMeshes(
     case 'stand':
       return [
         profileMesh(rings, aroundNeck(40, STAND.frontGap), (angle) => standProfile(rings, angle)),
+      ]
+    case 'mock':
+      return [
+        profileMesh(rings, aroundNeck(48, MOCK_NECK.frontGap), (angle) =>
+          standProfile(rings, angle, MOCK_NECK),
+        ),
       ]
     case 'lapels':
       return [
