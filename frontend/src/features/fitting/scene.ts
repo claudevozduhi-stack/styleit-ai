@@ -14,6 +14,11 @@ import { withCavity } from './inside'
 import { quiltFor, quiltMesh } from './quilting'
 import { wearDenim } from './denimWear'
 import { cutSkirt, skirtCutFor, type SkirtCut } from './skirtCut'
+import { dressStraps, strapSpecFor } from './straps'
+import { hangBelowHips } from './skirtHang'
+import { coverTorsoEdge } from './legJoin'
+import { garmentLengthFor } from './garmentLength'
+import { cutNeckline, necklineFor, type NecklineCut } from './neckline'
 import { pocketSpecFor, puffPockets, type PocketSpec } from './pocket'
 import { ELASTIC_CUFF, ELASTIC_WAIST, gatherAtEdge } from './elasticGathers'
 import { titleDetailsFor, type TitleDetails } from './titleDetails'
@@ -104,6 +109,12 @@ export function garmentMeshes(parts: GarmentPart[], torso: TorsoDetail = PLAIN_T
   )
 }
 
+/** Есть ли у вещи свободный подол ниже бёдер: юбка, платье, длинная куртка. */
+function hangsFromHips(category: Category, title: string): boolean {
+  if (category === 'skirt' || category === 'dress') return true
+  return category === 'jacket' && garmentLengthFor(category, title) === 'long'
+}
+
 /** Вещи с поясом сверху, а не горловиной. */
 const BOTTOM_WEAR: ReadonlySet<Category> = new Set(['trousers', 'jeans', 'skirt'])
 
@@ -125,6 +136,8 @@ interface PartShaping {
   pockets: PocketSpec | null
   details: TitleDetails
   body: BodyModel | undefined
+  /** V-образный или открытый круглый вырез горловины; null — горловина фасона. */
+  neckline: NecklineCut | null
 }
 
 /**
@@ -132,12 +145,13 @@ interface PartShaping {
  * юбки; на штанинах — сборки над манжетами.
  */
 function shapePart(mesh: MeshData, part: GarmentPart, shaping: PartShaping): MeshData {
-  const { cut, pockets, details, body } = shaping
+  const { cut, pockets, details, body, neckline } = shaping
   if (part.kind === 'leg') return details.cuffedLegs ? gatherAtEdge(mesh, ELASTIC_CUFF) : mesh
   if (part.kind !== 'torso') return mesh
   const pocketed = pockets ? puffPockets(mesh, pockets) : mesh
   const gathered = details.elasticWaist ? gatherAtEdge(pocketed, ELASTIC_WAIST) : pocketed
-  return cut && body ? cutSkirt(gathered, cut, body.landmarks) : gathered
+  const skirted = cut && body ? cutSkirt(gathered, cut, body.landmarks) : gathered
+  return neckline ? cutNeckline(skirted, neckline) : skirted
 }
 
 /**
@@ -158,6 +172,8 @@ export function garmentSceneData(
   const quilt = quiltFor(title)
   const cut = body ? skirtCutFor(category, title) : null
   const details = titleDetailsFor(category, title)
+  const neckline = necklineFor(category, title)
+  const hangY = body && hangsFromHips(category, title) ? body.landmarks.hipsY : null
   const pockets = pocketSpecFor(details.pocket)
   // Карманам и сборкам на поясе нужна частая сетка туловища по окружности.
   const torso =
@@ -171,19 +187,33 @@ export function garmentSceneData(
   const cleared = garmentMeshes(parts, torso).map((mesh, index) => {
     const part = parts[index] as GarmentPart
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
-    const fitted = surface ? clearBody(mesh, part.kind, surface) : mesh
+    const unshaped = surface ? clearBody(mesh, part.kind, surface) : mesh
+    // Подол висит от бёдер, а не облепляет выпуклости тела под ними.
+    const fitted =
+      hangY !== null && part.kind === 'torso' ? hangBelowHips(unshaped, hangY) : unshaped
     // Стёжка, крой юбки, карманы и сборки только наружу: ткань не уходит в тело.
     const quilted = quilt ? quiltMesh(fitted, quilt) : fitted
-    return shapePart(quilted, part, { cut, pockets, details, body })
+    return shapePart(quilted, part, { cut, pockets, details, body, neckline })
   })
-  const shaded = cleared.map((mesh) => shadeGarmentMesh(mesh, occluders))
+  // Край туловищной части брюк уходит под верх штанин: без уступа на бёдрах.
+  const torsoMesh = cleared[parts.findIndex((part) => part.kind === 'torso')]
+  const joined = cleared.map((mesh, index) =>
+    (parts[index] as GarmentPart).kind === 'leg' && torsoMesh
+      ? coverTorsoEdge(mesh, torsoMesh)
+      : mesh,
+  )
+  const shaded = joined.map((mesh) => shadeGarmentMesh(mesh, occluders))
   // «Варка» джинсов: светлее там, где деним трётся (нужны уровни тела).
   const meshes =
     category === 'jeans' && body ? shaded.map((mesh) => wearDenim(mesh, body.landmarks)) : shaded
   const fabric = fabricFor(category, title)
   const extras = garmentExtrasFor(category, title)
   // Воротник ложится на ткань туловища; затенение дна складок у открытой полосы не нужно.
-  const collars = collarMeshes(collarKindFor(category, title), parts, cleared).map((mesh) => ({
+  const neckDetails = [
+    ...collarMeshes(collarKindFor(category, title), parts, cleared),
+    ...dressStraps(parts, cleared, strapSpecFor(category, title), body, surface),
+  ]
+  const collars = neckDetails.map((mesh) => ({
     ...shadeGarmentMesh({ ...mesh, layout: undefined }, occluders),
     layout: mesh.layout,
   }))

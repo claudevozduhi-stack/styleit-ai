@@ -25,6 +25,8 @@ import {
   stiffenFolds,
   type FabricDrape,
 } from './drape'
+import { garmentLengthFor, specWithLength } from './garmentLength'
+import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
 export type ColorMode = 'product' | 'fit'
@@ -62,7 +64,7 @@ export const MIN_CLEARANCE_CM = 0.8
 export const MAX_EASE_CM = 30
 
 /** Как кроится вещь: базовый запас фасона и границы по высоте. */
-interface GarmentSpec {
+export interface GarmentSpec {
   baseEaseCm: number
   torso: (l: Landmarks, h: number) => [number, number]
   /** Нижний край рукава; null — без рукавов. */
@@ -229,6 +231,21 @@ function ringColor(y: number, eases: ZoneEase[], mode: ColorMode, product: Rgb, 
 }
 
 /**
+ * Контур кольца клёша: у бёдер — контур бёдер со скана (без уступа на стыке с туловищем),
+ * к подолу всё круглее. Масштаб — под обхват girth. undefined — у бёдер нет скана.
+ */
+function hemOutline(hips: Section, girth: number, t: number): number[] | undefined {
+  const radii = hips.radii
+  if (!radii || radii.length === 0) return undefined
+  const scale = girth / hips.girth
+  const mean = radii.reduce((sum, radius) => sum + radius, 0) / radii.length
+  return radii.map((radius) => (mean + (radius - mean) * (1 - t)) * scale)
+}
+
+/** Колец расклёшенного низа от бёдер до подола. */
+const HEM_RING_COUNT = 6
+
+/**
  * Расклёшенный низ юбки или платья от линии бёдер до подола.
  * Чем ниже кольцо и шире клёш, тем глубже складки — ткань свободно висит.
  */
@@ -245,11 +262,13 @@ function hemRings(
   const { hipsY } = body.landmarks
   const hipsEase = easeAt(eases, hipsY, spec.baseEaseCm)
   const hips = sectionAt(body.parts.torso.sections, hipsY)
-  const hipsGirth = dress(hips, hipsEase).girth
+  const dressedHips = dress(hips, hipsEase)
+  const hipsGirth = dressedHips.girth
   const hemY = hem.y(body.landmarks, body.heightCm)
-  const steps = 4
-  return Array.from({ length: steps }, (_, index) => {
-    const t = (steps - index) / steps
+  return Array.from({ length: HEM_RING_COUNT }, (_, index) => {
+    // Кольца чаще у бёдер и реже к подолу: шаг растёт плавно от частых сечений туловища,
+    // иначе сплайн между коротким и длинным пролётом даёт перехлёст ткани у бёдер.
+    const t = ((HEM_RING_COUNT - index) / HEM_RING_COUNT) ** 2
     const y = hipsY - (hipsY - hemY) * t
     const section: Section = {
       y,
@@ -258,6 +277,7 @@ function hemRings(
       depthRatio: 0.8,
       centerX: 0,
       centerZ: hips.centerZ,
+      radii: hemOutline(dressedHips, hipsGirth * (1 + hem.flare * t) + SKIRT_LEG_ROOM_CM * t, t),
     }
     const ring = toRing(section, color(y), foldDepthFor(hipsEase) + hem.flare * 6 * t)
     const clearance = Math.max(clampEase(hipsEase) / (2 * Math.PI), RADIAL_CLEARANCE_CM)
@@ -282,6 +302,9 @@ const CROTCH_DOME = 0.5
 /** Купол оката рукава: ткань закрывает круглое плечо так же, как купол руки манекена. */
 const SLEEVE_HEAD_DOME = 0.35
 
+/** Где мерить обхват бедра для кроя штанины: на столько см ниже шага. */
+const THIGH_BELOW_CROTCH_CM = 3
+
 /** Рукава или штанины: запас фасона плюс доля запаса соседней зоны туловища. */
 function limbParts(
   body: BodyModel,
@@ -289,6 +312,7 @@ function limbParts(
   eases: ZoneEase[],
   color: Rgb,
   strains: ZoneStrain[],
+  legCut: LegCut = 'skinny',
 ): GarmentPart[] {
   const l = body.landmarks
   const h = body.heightCm
@@ -299,11 +323,17 @@ function limbParts(
     easeFor: (y: number) => number,
     strainFor: (y: number) => number,
     domeTop = 0,
+    shape: (section: Section, easeCm: number) => WidenedLeg = (section) => ({
+      section,
+      foldBoost: 1,
+    }),
   ): GarmentPart => ({
     kind,
-    rings: sections.map((section) =>
-      dressRing(section, easeFor(section.y), color, 1, strainFor(section.y)),
-    ),
+    rings: sections.map((section) => {
+      const ease = easeFor(section.y)
+      const shaped = shape(section, ease)
+      return dressRing(shaped.section, ease, color, shaped.foldBoost, strainFor(section.y))
+    }),
     capBottom: false,
     capTop: domeTop > 0,
     foldCount: FOLDS.limb,
@@ -344,7 +374,24 @@ function limbParts(
       // Тесные бёдра тянут верх штанины, к колену натяжение сходит на нет.
       const legStrain = (y: number) =>
         strainAt(strains, l.hipsY) * Math.min(Math.max((y - l.kneeY) / (l.crotchY - l.kneeY), 0), 1)
-      const part = make('leg', sliceSections(leg.sections, l.ankleY, legTop), legEase, legStrain)
+      // Крой: ниже бедра штанина расширяется до ширины фасона и висит, а не облегает икру.
+      const thighY = l.crotchY - THIGH_BELOW_CROTCH_CM
+      const reference = {
+        thighY,
+        thighGirth: sectionAt(leg.sections, thighY).girth,
+        kneeY: l.kneeY,
+        ankleY: l.ankleY,
+      }
+      const widen = (section: Section, easeCm: number) =>
+        widenLegSection(section, cutGirthAt(legCut, reference, section.y), easeCm)
+      const part = make(
+        'leg',
+        sliceSections(leg.sections, l.ankleY, legTop),
+        legEase,
+        legStrain,
+        0,
+        widen,
+      )
       parts.push({ ...part, capTop: true })
     }
   }
@@ -483,7 +530,7 @@ export function buildGarment(
   mode: ColorMode,
   title = '',
 ): GarmentPart[] {
-  const spec = GARMENT_SPECS[category]
+  const spec = specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title))
   const fabric = fabricFor(category, title)
   const drape = drapeFor(fabric)
   const eases = zoneEases(option, body.landmarks, spec.baseEaseCm)
@@ -520,7 +567,7 @@ export function buildGarment(
     domeBottom: spec.legs ? CROTCH_DOME : 0,
   }
   // Рукава и штанины вне зон сетки, поэтому всегда в цвете товара.
-  const limbs = limbParts(body, spec, eases, product, strains)
+  const limbs = limbParts(body, spec, eases, product, strains, legCutFor(category, title))
   const parts = [
     torsoPart,
     ...(spec.legs ? joinLegsToTorso(limbs, torsoPart, body.heightCm) : limbs),
