@@ -7,6 +7,7 @@ import { gridNormals, smoothNormalsVertically } from '../avatar/loftGrid'
 import { partRows, type MeshData } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import { columnPaths } from './quilting'
+import type { GarmentSpec } from './garment'
 
 /** Форма выреза: глубина посередине переда и ширина по углу от середины. */
 export interface NecklineCut {
@@ -28,12 +29,30 @@ const NECKED: ReadonlySet<Category> = new Set(['tshirt', 'shirt', 'hoodie', 'dre
 
 /** V-вырез: глубина и ширина у основания шеи. */
 const V_NECK: NecklineCut = { kind: 'v', depthCm: 15, halfAngle: 0.7 }
+/** Вырез кардигана: до первой пуговицы на груди. */
+const CARDIGAN_NECK: NecklineCut = { kind: 'v', depthCm: 20, halfAngle: 0.6 }
 /** Открытый круглый вырез (лодочка, «круглый вырез» у платьев). */
 const SCOOP_NECK: NecklineCut = { kind: 'scoop', depthCm: 6, halfAngle: 1.05 }
+
+/** Кардиган: вязаная кофта на пуговицах (в каталоге — категория худи). */
+export function isCardigan(category: Category, title = ''): boolean {
+  return category === 'hoodie' && /кардиган|cardigan/i.test(title)
+}
+
+/**
+ * Крой верха с горловиной по названию: у кардигана горловина у основания шеи, а не
+ * под подбородком, как у худи, — иначе вырез поднимается по шее воронкой.
+ */
+export function specWithNeckline(spec: GarmentSpec, category: Category, title = ''): GarmentSpec {
+  if (!isCardigan(category, title)) return spec
+  return { ...spec, torso: (l, h) => [spec.torso(l, h)[0], l.neckBaseY] }
+}
 
 /** Вырез по категории и названию; null — горловина фасона без изменений. */
 export function necklineFor(category: Category, title = ''): NecklineCut | null {
   if (!NECKED.has(category)) return null
+  // Кардиган на пуговицах застёгивается ниже горловины: спереди глубокий V-вырез.
+  if (isCardigan(category, title)) return CARDIGAN_NECK
   if (/v-образн|v-вырез|v-neck|клиновидн/i.test(title)) return V_NECK
   if (/глубок\S* вырез|scoop|вырез-лодочк|лодочк/i.test(title)) return SCOOP_NECK
   return null

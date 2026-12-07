@@ -26,6 +26,7 @@ import {
   type FabricDrape,
 } from './drape'
 import { garmentLengthFor, specWithLength } from './garmentLength'
+import { specWithNeckline } from './neckline'
 import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
@@ -530,7 +531,11 @@ export function buildGarment(
   mode: ColorMode,
   title = '',
 ): GarmentPart[] {
-  const spec = specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title))
+  const spec = specWithNeckline(
+    specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title)),
+    category,
+    title,
+  )
   const fabric = fabricFor(category, title)
   const drape = drapeFor(fabric)
   const eases = zoneEases(option, body.landmarks, spec.baseEaseCm)
