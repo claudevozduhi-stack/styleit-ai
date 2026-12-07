@@ -4,6 +4,10 @@ import {
   loadFittingLocation,
   saveFittingLocation,
   clearAllUserData,
+  loadHairColor,
+  loadHairStyle,
+  saveHairColor,
+  saveHairStyle,
   isValidMeasurements,
   loadSkinTone,
   loadMeasurements,
@@ -69,5 +73,21 @@ describe('localStore', () => {
     saveFittingLocation('loft')
     clearAllUserData()
     expect(loadFittingLocation()).toBe('studio')
+  })
+
+  it('хранит причёску и цвет волос, не верит повреждённым значениям и стирает их', () => {
+    expect(loadHairStyle()).toBeNull()
+    expect(loadHairColor()).toBeNull()
+    expect(saveHairStyle('bun')).toBe(true)
+    expect(saveHairColor('#5a3a22')).toBe(true)
+    expect(loadHairStyle()).toBe('bun')
+    expect(loadHairColor()).toBe('#5a3a22')
+    window.localStorage.setItem('styleit:hairstyle', '"ирокез"')
+    window.localStorage.setItem('styleit:hair-color', '"красный"')
+    expect(loadHairStyle()).toBeNull()
+    expect(loadHairColor()).toBeNull()
+    saveHairStyle('long')
+    clearAllUserData()
+    expect(loadHairStyle()).toBeNull()
   })
 })

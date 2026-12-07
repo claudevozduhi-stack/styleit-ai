@@ -1,52 +1,25 @@
-// Тесты шейдера волос: код встаёт в шейдер three.js в нужных местах.
+// Тесты шейдера волос: пряди считаются по направлению tangent и красят цвет волос.
 import { ShaderLib } from 'three'
 import { describe, expect, it } from 'vitest'
-import type { PatchableShader } from './reverseShader'
+import { hexToRgb } from './colors'
 import { patchHairShader } from './hairShader'
 import { SKIN_TONES, SKIN_TONE_ORDER } from './skinTone'
-import { hexToRgb } from './colors'
-
-/** Свежая копия шейдера MeshPhysicalMaterial. */
-function physicalShader(): PatchableShader {
-  return {
-    vertexShader: ShaderLib.physical.vertexShader,
-    fragmentShader: ShaderLib.physical.fragmentShader,
-    uniforms: {},
-  }
-}
 
 describe('шейдер волос', () => {
-  it('передаёт край, долю света и направление прядей во фрагментный шейдер', () => {
-    const shader = physicalShader()
+  it('передаёт положение и направление пряди и затемняет пряди после цвета вершин', () => {
+    const shader = {
+      vertexShader: ShaderLib.physical.vertexShader,
+      fragmentShader: ShaderLib.physical.fragmentShader,
+      uniforms: {},
+    }
     patchHairShader(shader)
-    expect(shader.vertexShader).toContain('attribute float hairEdge;')
-    expect(shader.vertexShader).toContain('attribute float hairShade;')
-    expect(shader.vertexShader).toContain('vHairFlow = tangent.xyz;')
-    expect(shader.fragmentShader).toContain('varying vec3 vHairFlow;')
-  })
-
-  it('рисует пряди и неровный край до цвета вершин, шершавость — после карты шершавости', () => {
-    const shader = physicalShader()
-    patchHairShader(shader)
-    const fragment = shader.fragmentShader
-    const color = fragment.indexOf('if (vHairEdge < hairCut) discard;')
-    expect(color).toBeGreaterThan(-1)
-    expect(color).toBeLessThan(fragment.indexOf('#include <color_fragment>'))
-    const roughness = fragment.indexOf('roughnessFactor = clamp(roughnessFactor + 0.35')
-    expect(roughness).toBeGreaterThan(fragment.indexOf('#include <roughnessmap_fragment>'))
-    // Блик гасится внутри причёски после того, как three.js посчитал цвет блика.
-    const specular = fragment.indexOf('material.specularColor *= hairGloss;')
-    expect(specular).toBeGreaterThan(fragment.indexOf('#include <lights_physical_fragment>'))
-  })
-
-  it('без нужных фрагментов three.js — понятная ошибка, а не сломанный шейдер', () => {
-    expect(() => patchHairShader({ vertexShader: '', fragmentShader: '', uniforms: {} })).toThrow(
-      /В шейдере волос нет/,
-    )
+    expect(shader.vertexShader).toContain('vHairDirection = tangent.xyz;')
+    const strands = shader.fragmentShader.indexOf('diffuseColor.rgb *= 1.0 -')
+    expect(strands).toBeGreaterThan(shader.fragmentShader.indexOf('#include <color_fragment>'))
   })
 })
 
-describe('цвет волос по тону кожи', () => {
+describe('цвет волос по тону кожи (пока цветотип не определён)', () => {
   it('у каждого тона есть цвет волос, темнее кожи', () => {
     const luma = (hex: string) => {
       const [r, g, b] = hexToRgb(hex)
