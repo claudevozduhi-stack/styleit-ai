@@ -26,6 +26,7 @@ import {
   type FabricDrape,
 } from './drape'
 import { garmentLengthFor, specWithLength } from './garmentLength'
+import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
 export type ColorMode = 'product' | 'fit'
@@ -301,6 +302,9 @@ const CROTCH_DOME = 0.5
 /** Купол оката рукава: ткань закрывает круглое плечо так же, как купол руки манекена. */
 const SLEEVE_HEAD_DOME = 0.35
 
+/** Где мерить обхват бедра для кроя штанины: на столько см ниже шага. */
+const THIGH_BELOW_CROTCH_CM = 3
+
 /** Рукава или штанины: запас фасона плюс доля запаса соседней зоны туловища. */
 function limbParts(
   body: BodyModel,
@@ -308,6 +312,7 @@ function limbParts(
   eases: ZoneEase[],
   color: Rgb,
   strains: ZoneStrain[],
+  legCut: LegCut = 'skinny',
 ): GarmentPart[] {
   const l = body.landmarks
   const h = body.heightCm
@@ -318,11 +323,17 @@ function limbParts(
     easeFor: (y: number) => number,
     strainFor: (y: number) => number,
     domeTop = 0,
+    shape: (section: Section, easeCm: number) => WidenedLeg = (section) => ({
+      section,
+      foldBoost: 1,
+    }),
   ): GarmentPart => ({
     kind,
-    rings: sections.map((section) =>
-      dressRing(section, easeFor(section.y), color, 1, strainFor(section.y)),
-    ),
+    rings: sections.map((section) => {
+      const ease = easeFor(section.y)
+      const shaped = shape(section, ease)
+      return dressRing(shaped.section, ease, color, shaped.foldBoost, strainFor(section.y))
+    }),
     capBottom: false,
     capTop: domeTop > 0,
     foldCount: FOLDS.limb,
@@ -363,7 +374,24 @@ function limbParts(
       // Тесные бёдра тянут верх штанины, к колену натяжение сходит на нет.
       const legStrain = (y: number) =>
         strainAt(strains, l.hipsY) * Math.min(Math.max((y - l.kneeY) / (l.crotchY - l.kneeY), 0), 1)
-      const part = make('leg', sliceSections(leg.sections, l.ankleY, legTop), legEase, legStrain)
+      // Крой: ниже бедра штанина расширяется до ширины фасона и висит, а не облегает икру.
+      const thighY = l.crotchY - THIGH_BELOW_CROTCH_CM
+      const reference = {
+        thighY,
+        thighGirth: sectionAt(leg.sections, thighY).girth,
+        kneeY: l.kneeY,
+        ankleY: l.ankleY,
+      }
+      const widen = (section: Section, easeCm: number) =>
+        widenLegSection(section, cutGirthAt(legCut, reference, section.y), easeCm)
+      const part = make(
+        'leg',
+        sliceSections(leg.sections, l.ankleY, legTop),
+        legEase,
+        legStrain,
+        0,
+        widen,
+      )
       parts.push({ ...part, capTop: true })
     }
   }
@@ -539,7 +567,7 @@ export function buildGarment(
     domeBottom: spec.legs ? CROTCH_DOME : 0,
   }
   // Рукава и штанины вне зон сетки, поэтому всегда в цвете товара.
-  const limbs = limbParts(body, spec, eases, product, strains)
+  const limbs = limbParts(body, spec, eases, product, strains, legCutFor(category, title))
   const parts = [
     torsoPart,
     ...(spec.legs ? joinLegsToTorso(limbs, torsoPart, body.heightCm) : limbs),
