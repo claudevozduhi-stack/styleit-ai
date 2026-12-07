@@ -64,7 +64,7 @@ describe('SIZE_PRESETS', () => {
 
 describe('presetFormValues и presetHint', () => {
   it('подставляет середины диапазонов', () => {
-    expect(presetFormValues('male', 'M')).toEqual({ chestCm: '97', waistCm: '85', hipsCm: '96' })
+    expect(presetFormValues('male', 'M')).toEqual({ chestCm: '99', waistCm: '85', hipsCm: '97' })
   })
 
   it('пишет диапазон или одно число, если границы совпадают', () => {

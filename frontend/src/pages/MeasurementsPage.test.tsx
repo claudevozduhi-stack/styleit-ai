@@ -35,7 +35,7 @@ describe('MeasurementsPage: быстрый выбор размера', () => {
     fireEvent.click(screen.getByRole('button', { name: /^L RU/ }))
     fireEvent.click(screen.getByLabelText('Мужская'))
 
-    expect(field('Обхват груди').value).toBe('105')
+    expect(field('Обхват груди').value).toBe('107')
     expect(field('Рост').value).toBe('180')
     expect(screen.getByRole('button', { name: /^L RU/ })).toHaveTextContent('RU 50')
   })
