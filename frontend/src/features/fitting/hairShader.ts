@@ -1,47 +1,27 @@
-// Шейдер волос: дополнение к MeshPhysicalMaterial без текстур.
-// - Пряди: шум, вытянутый вдоль направления пряди (атрибут tangent), даёт тонкие светлые и
-//   тёмные волоски и более крупные пряди.
-// - Неровный край: у линии роста и у кончиков (атрибут hairEdge — расстояние до края в см)
-//   пиксели отбрасываются по шуму поперёк прядей — край выходит прядками, а не ровной
-//   линией по треугольникам.
-// - Блик вытянут поперёк прядей анизотропией материала (направление — tangent).
-// - Внутренняя сторона прядей темнее и без блика (атрибут hairShade).
-// - Шершавость меняется по прядям: блик дробится на пряди.
-// Несколько операций на пиксель, без текстур и проходов рендера: на телефоне скорость прежняя.
+// Шейдер волос: дополнение к MeshPhysicalMaterial без текстур. Цвет волос делится на
+// тонкие пряди: шум постоянен вдоль направления пряди (атрибут tangent) и меняется поперёк,
+// поэтому видны штрихи волос, а не ровная краска. Блик вдоль волос даёт анизотропия
+// материала (anisotropy) по тому же направлению. Несколько операций на пиксель.
 import type { PatchableShader } from './reverseShader'
 
-/** Ключ программы: код дополнения один у всех причёсок. */
-export const HAIR_PROGRAM_KEY = 'human-hair-v1'
+/** Ключ программы: код дополнения у всех причёсок один. */
+export const HAIR_PROGRAM_KEY = 'hair-strands-v1'
 
-/** Ширина неровного края (см): насколько глубоко прядки «выгрызают» край волос. */
-export const HAIR_EDGE_RAGGED_CM = 0.6
+/** Сколько прядей на сантиметр поперёк волос и насколько они различаются по яркости. */
+export const STRAND_DENSITY = 3.2
+const STRAND_CONTRAST = 0.32
 
-const VERTEX_DECLARATIONS = `attribute float hairEdge;
-attribute float hairShade;
-varying float vHairEdge;
-varying float vHairShade;
-varying vec3 vHairPosition;
-varying vec3 vHairFlow;
-varying vec3 vHairNormal;
+const VERTEX_DECLARATIONS = `varying vec3 vHairPosition;
+varying vec3 vHairDirection;
 `
 
-const VERTEX_ASSIGN = `vHairEdge = hairEdge;
-vHairShade = hairShade;
-vHairPosition = position;
-vHairFlow = tangent.xyz;
-vHairNormal = normal;`
-
-const FRAGMENT_DECLARATIONS = `varying float vHairEdge;
-varying float vHairShade;
-varying vec3 vHairPosition;
-varying vec3 vHairFlow;
-varying vec3 vHairNormal;
+const FRAGMENT_DECLARATIONS = `varying vec3 vHairPosition;
+varying vec3 vHairDirection;
 float hairHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
   return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
-// Гладкий шум значений 0..1 по трём координатам.
 float hairNoise(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
@@ -56,37 +36,15 @@ float hairNoise(vec3 x) {
 `
 
 /**
- * Цвет и край: координата поперёк прядей (across) и вдоль (along) по направлению пряди;
- * волоски — частый шум поперёк, медленный вдоль; кончики и линия роста — прядками.
+ * Пряди: точка проецируется на плоскость поперёк волос, поэтому шум вдоль пряди почти не
+ * меняется. Два масштаба: тонкие волоски и более широкие пряди.
  */
 const HAIR_COLOR = `
-vec3 hairFlow = normalize(vHairFlow);
-vec3 hairAcrossAxis = normalize(cross(normalize(vHairNormal), hairFlow));
-float hairAcross = dot(vHairPosition, hairAcrossAxis);
-float hairAlong = dot(vHairPosition, hairFlow);
-float hairClump = hairNoise(vec3(hairAcross * 0.8, hairAlong * 0.05, 7.0));
-float hairTuft = hairNoise(vec3(hairAcross * 4.0, hairAlong * 0.1, 3.0));
-// Пиксели ближе к краю, чем порог по шуму прядей, отбрасываются. Полупрозрачность здесь не
-// годится: холст прозрачный, и через неё просвечивал бы светлый фон страницы.
-float hairCut = (0.8 * hairClump + 0.2 * hairTuft) * ${HAIR_EDGE_RAGGED_CM.toFixed(2)};
-if (vHairEdge < hairCut) discard;
-float hairFine = hairNoise(vec3(hairAcross * 5.0, hairAlong * 0.2, 1.0));
-float hairStrands = 0.55 * hairFine + 0.3 * hairTuft + 0.15 * hairClump;
-diffuseColor.rgb *= (0.55 + 0.9 * hairStrands) * vHairShade;
-`
-
-/** Шершавость по прядям: блик рассыпается на отдельные пряди, а не лежит ровным пятном. */
-const HAIR_ROUGHNESS = `
-roughnessFactor = clamp(roughnessFactor + 0.35 * (0.5 - hairStrands), 0.2, 1.0);
-// У самого края волосы редкие и матовые: без светлых искр по линии роста и кончикам.
-roughnessFactor = mix(1.0, roughnessFactor, smoothstep(0.0, 1.5, vHairEdge));
-`
-
-/** Внутри причёски и у самого края блик гаснет (доля света hairShade, край hairEdge). */
-const HAIR_SPECULAR = `
-float hairGloss = vHairShade * vHairShade * smoothstep(0.0, 1.5, vHairEdge);
-material.specularColor *= hairGloss;
-material.specularF90 *= hairGloss;
+vec3 hairDirection = normalize(vHairDirection);
+vec3 hairAcross = vHairPosition - hairDirection * dot(vHairPosition, hairDirection);
+float hairFine = hairNoise(hairAcross * ${STRAND_DENSITY.toFixed(1)});
+float hairClump = hairNoise(hairAcross * 0.7 + 13.0);
+diffuseColor.rgb *= 1.0 - ${STRAND_CONTRAST.toFixed(2)} * (0.6 * hairFine + 0.4 * hairClump) + 0.12;
 `
 
 /** Вставляет код после включаемого фрагмента; без него шейдер three.js сменился — ошибка. */
@@ -95,27 +53,16 @@ function insertAfter(source: string, include: string, code: string): string {
   return source.replace(include, `${include}\n${code}`)
 }
 
-/** Вставляет код перед включаемым фрагментом. */
-function insertBefore(source: string, include: string, code: string): string {
-  if (!source.includes(include)) throw new Error(`В шейдере волос нет ${include}`)
-  return source.replace(include, `${code}\n${include}`)
-}
-
-/** Меняет шейдер причёски: пряди, неровный край. */
+/** Меняет шейдер волос: пряди по направлению атрибута tangent. */
 export function patchHairShader(shader: PatchableShader): void {
   shader.vertexShader = insertAfter(
     insertAfter(shader.vertexShader, '#include <common>', VERTEX_DECLARATIONS),
     '#include <begin_vertex>',
-    VERTEX_ASSIGN,
+    'vHairPosition = position;\nvHairDirection = tangent.xyz;',
   )
-  const fragment = insertBefore(
+  shader.fragmentShader = insertAfter(
     insertAfter(shader.fragmentShader, '#include <common>', FRAGMENT_DECLARATIONS),
     '#include <color_fragment>',
     HAIR_COLOR,
-  )
-  shader.fragmentShader = insertAfter(
-    insertAfter(fragment, '#include <roughnessmap_fragment>', HAIR_ROUGHNESS),
-    '#include <lights_physical_fragment>',
-    HAIR_SPECULAR,
   )
 }

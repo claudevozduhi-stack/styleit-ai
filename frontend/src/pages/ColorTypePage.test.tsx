@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import { loadHairColor } from '../storage/localStore'
 import type { ColorAnalysis } from '../types/analysis'
 import { ColorTypePage } from './ColorTypePage'
 
@@ -47,5 +48,15 @@ describe('ColorTypePage', () => {
     await waitFor(() => expect(screen.getByText('Весна')).toBeInTheDocument())
     const body = colorType.mock.calls[0][0]
     expect(Object.keys(body).sort()).toEqual(['eye_hex', 'hair_hex', 'skin_hex'])
+  })
+
+  it('после определения цветотипа запоминает цвет волос для 3D-фигуры', async () => {
+    vi.spyOn(api, 'colorType').mockResolvedValue(RESULT)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Рыжий' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Определить цветотип' }))
+
+    expect(await screen.findByText('Весна')).toBeInTheDocument()
+    expect(loadHairColor()).toBe('#b5532d')
   })
 })

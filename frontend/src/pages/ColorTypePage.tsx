@@ -7,7 +7,7 @@ import { api } from '../api/client'
 import { PageHeader } from '../components/PageHeader'
 import { Swatch } from '../components/Swatch'
 import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
-import { loadColorType, saveColorType } from '../storage/localStore'
+import { loadColorType, saveColorType, saveHairColor } from '../storage/localStore'
 import type { ColorAnalysis } from '../types/analysis'
 
 interface Option {
@@ -77,6 +77,8 @@ export function ColorTypePage() {
     mutationFn: () => api.colorType({ skin_hex: skin, hair_hex: hair, eye_hex: eyes }),
     onSuccess: (data) => {
       saveColorType(data)
+      // Цвет волос из анкеты красит волосы 3D-фигуры (только в этом браузере).
+      saveHairColor(hair)
       setResult(data)
     },
   })

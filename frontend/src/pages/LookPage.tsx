@@ -10,6 +10,7 @@ import { findOutfit, type Outfit } from '../features/capsule/outfits'
 import { ColorModeSwitch, SizeSwitcher, TightWarning } from '../features/fitting/FitPanel'
 import type { ColorMode } from '../features/fitting/garment'
 import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
+import { useHairLook } from '../features/fitting/useHairLook'
 import { useSkinTone } from '../features/fitting/useSkinTone'
 import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
@@ -67,6 +68,8 @@ export function LookPage() {
   const [picked, setPicked] = useState<Record<number, SizeOption>>({})
   const [colorMode, setColorMode] = useState<ColorMode>('product')
   const [skinTone, setSkinTone] = useSkinTone()
+  // Хук до ранних выходов: без мерок фигура по умолчанию женская, причёска потом не видна.
+  const hair = useHairLook(measurements?.gender ?? 'female')
   const [location, setLocation] = useFittingLocation()
   // Код сцены и модель тела качаются параллельно, не дожидаясь друг друга.
   usePreloadFittingRoom()
@@ -130,6 +133,7 @@ export function LookPage() {
                 garments={garments}
                 colorMode={colorMode}
                 skinTone={skinTone}
+                hair={hair}
                 location={location}
               />
             </Suspense>

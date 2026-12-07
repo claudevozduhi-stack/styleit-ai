@@ -12,15 +12,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { Measurements } from '../../types/body'
 import type { MeshData } from '../avatar/loft'
-import { buildHair, type HairMeshData } from '../avatar/hair'
 import { smoothFace } from '../avatar/faceSmoothing'
-import { fitHuman } from '../avatar/humanFit'
+import { fitHuman, type FittedHuman } from '../avatar/humanFit'
 import { humanMeshData } from '../avatar/humanMesh'
 import type { HumanModel } from '../avatar/humanModel'
 import { humanBodyModel } from '../avatar/humanSections'
 import { underwearDistance } from '../avatar/underwear'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
-import { HairMesh } from './HairMesh'
+import { Hair } from './HairMeshes'
+import type { HairLook } from './useHairLook'
 import { SkinMesh } from './HumanMeshes'
 import { SKIN_TONES, type SkinTone } from './skinTone'
 import { Cyclorama, FloorShadow } from './StudioMeshes'
@@ -53,6 +53,8 @@ export interface FittingSceneProps {
   skinTone: SkinTone
   /** Где стоит фигура: студия, улица, лофт или парк. */
   location: FittingLocation
+  /** Причёска и цвет волос (null — цвет по тону кожи). */
+  hair: HairLook
 }
 
 /** Белые вершины тела: цвет кожи задаёт материал, вершины несут только затенение впадин. */
@@ -157,11 +159,12 @@ function useLocationPlace(
   return look && assets.data ? { assets: assets.data, look } : null
 }
 
-/** Тело сцены: модель для одежды, сетки кожи и причёска (у процедурной фигуры — нет). */
+/** Тело сцены: модель для одежды, сетки кожи и подогнанное тело для причёски. */
 interface SceneBody {
   body: BodyModel
   bodyData: MeshData[]
-  hair: HairMeshData | null
+  /** Подогнанное тело MakeHuman; у процедурной фигуры (без волос) — null. */
+  fitted: FittedHuman | null
 }
 
 /**
@@ -171,7 +174,7 @@ interface SceneBody {
 function sceneBody(measurements: Measurements, model: HumanModel | undefined): SceneBody {
   if (!model) {
     const body = buildBodyModel(measurements)
-    return { body, bodyData: bodyMeshes(body), hair: null }
+    return { body, bodyData: bodyMeshes(body), fitted: null }
   }
   const fitted = fitHuman(model, measurements)
   const face = smoothFace(model, fitted.positions)
@@ -186,7 +189,7 @@ function sceneBody(measurements: Measurements, model: HumanModel | undefined): S
         face,
       ),
     ],
-    hair: buildHair(model, fitted.positions, measurements.gender),
+    fitted,
   }
 }
 
@@ -195,13 +198,13 @@ function sceneBody(measurements: Measurements, model: HumanModel | undefined): S
  * Стопы стоят прямо на полу.
  */
 export default function FittingScene(props: FittingSceneProps) {
-  const { measurements, garments, colorMode, skinTone, location } = props
+  const { measurements, garments, colorMode, skinTone, location, hair } = props
   const place = useLocationPlace(location)
   const human = useQuery(humanModelQuery())
   const {
     body,
     bodyData: bareBody,
-    hair,
+    fitted,
   } = useMemo(() => sceneBody(measurements, human.data), [measurements, human.data])
   // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
   const { bodyData, garments: garmentData } = useMemo(
@@ -221,6 +224,14 @@ export default function FittingScene(props: FittingSceneProps) {
   const casters = useMemo(
     () => [...bodyData, ...garmentData.flatMap((data) => data.meshes)],
     [bodyData, garmentData],
+  )
+  // Волосы огибают надетые вещи (основные детали и воротники), а не уходят под них.
+  const hairObstacles = useMemo(
+    () =>
+      garmentData.flatMap((data) =>
+        [...data.meshes, ...data.collars].map((mesh) => mesh.positions),
+      ),
+    [garmentData],
   )
   const look = SKIN_TONES[skinTone]
   const heightM = body.heightCm * CM_TO_M
@@ -257,7 +268,15 @@ export default function FittingScene(props: FittingSceneProps) {
         {bodyData.map((data, index) => (
           <SkinMesh key={`body-${index}`} data={data} look={look} />
         ))}
-        {hair && <HairMesh data={hair} color={look.hair} />}
+        {human.data && fitted && (
+          <Hair
+            model={human.data}
+            fitted={fitted}
+            style={hair.style}
+            color={hair.color ?? look.hair}
+            obstacles={hairObstacles}
+          />
+        )}
         {garmentData.map((data, index) => (
           <GarmentGroup
             key={`garment-${index}`}
