@@ -14,25 +14,17 @@ function physicalShader(): PatchableShader {
 }
 
 describe('шейдер кожи', () => {
-  it('передаёт цвета губ и бровей и атрибут областей кожи', () => {
+  it('передаёт цвет белья и атрибут областей кожи', () => {
     const shader = physicalShader()
-    patchSkinShader(shader, {
-      lips: [0.5, 0.2, 0.2],
-      brows: [0.05, 0.03, 0.02],
-      underwear: [0.03, 0.03, 0.03],
-      eyes: { left: [3, 150, 8], right: [-3, 150, 8], radius: 1.45 },
-    })
-    expect(shader.uniforms.skinLips?.value).toEqual([0.5, 0.2, 0.2])
-    expect(shader.uniforms.skinBrows?.value).toEqual([0.05, 0.03, 0.02])
+    patchSkinShader(shader, { underwear: [0.03, 0.03, 0.03] })
     expect(shader.vertexShader).toContain('attribute vec4 skinRegion;')
     expect(shader.uniforms.skinUnderwear?.value).toEqual([0.03, 0.03, 0.03])
-    expect(shader.uniforms.skinBrowScale?.value).toBeCloseTo(1, 5)
     expect(shader.vertexShader).toContain('vSkinRegion = skinRegion;')
   })
 
   it('цвет кожи меняется до умножения на затенение впадин', () => {
     const shader = physicalShader()
-    patchSkinShader(shader, { lips: [0, 0, 0], brows: [0, 0, 0], underwear: [0, 0, 0], eyes: null })
+    patchSkinShader(shader, { underwear: [0, 0, 0] })
     const skin = shader.fragmentShader.indexOf(
       'diffuseColor.rgb = mix(skinBase, skinFabric, skinCloth);',
     )
@@ -42,16 +34,18 @@ describe('шейдер кожи', () => {
 
   it('рассеяние заменяет только рассеянный прямой свет, блики остаются прежними', () => {
     const shader = physicalShader()
-    patchSkinShader(shader, { lips: [0, 0, 0], brows: [0, 0, 0], underwear: [0, 0, 0], eyes: null })
+    patchSkinShader(shader, { underwear: [0, 0, 0] })
     expect(shader.fragmentShader).not.toContain('#include <lights_physical_pars_fragment>')
     expect(shader.fragmentShader).toContain('skinIrradiance( directLight.direction')
     expect(shader.fragmentShader).toContain('irradiance * BRDF_GGX_Multiscatter')
   })
 
-  it('без глаз (процедурная фигура) бровей нет', () => {
+  it('у манекена нет губ, бровей и ресниц', () => {
     const shader = physicalShader()
-    patchSkinShader(shader, { lips: [0, 0, 0], brows: [0, 0, 0], underwear: [0, 0, 0], eyes: null })
-    expect(shader.uniforms.skinBrowScale?.value).toBe(0)
+    patchSkinShader(shader, { underwear: [0, 0, 0] })
+    expect(shader.fragmentShader).not.toContain('skinLips')
+    expect(shader.fragmentShader).not.toContain('skinBrow')
+    expect(shader.fragmentShader).not.toContain('skinLashes')
   })
 
   it('красный рассеивается сильнее зелёного и синего, как в коже', () => {
