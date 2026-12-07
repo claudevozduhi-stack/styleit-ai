@@ -9,7 +9,6 @@ import {
   lowerArms,
   type HumanModel,
 } from './humanModel'
-import { flattenBelly } from './bellyShape'
 import { fitInseam, fitShoulders } from './humanProportions'
 import { girthAt, slicePoints, trianglesOf, type TriangleSet } from './meshSlice'
 
@@ -27,7 +26,7 @@ const MEASURE_LIMIT = 1
 const FIT_ITERATIONS = 4
 /** Ширина зоны (доля роста), в которой масштабируется сечение, чтобы добрать остаток обхвата. */
 const ZONE_SIGMA_SHARE = 0.035
-/** Проходы точной доводки масштабом: последний добирает то, что сдвинул плоский живот. */
+/** Проходы точной доводки обхватов масштабом сечений. */
 const SCALE_PASSES = 4
 
 type Zone = 'chest' | 'waist' | 'hips'
@@ -196,8 +195,6 @@ function shape(model: HumanModel, m: Measurements, measures: Record<Zone, number
   // на теле с нужной длиной ноги.
   if (m.inseamCm !== undefined) fitInseam(model, positions, m.inseamCm, m.heightCm)
   if (m.shouldersCm !== undefined) fitShoulders(model, positions, m.shouldersCm)
-  // Живот убирается до подгонки обхватов: обхват талии добирается боками и спиной.
-  flattenBelly(model, positions, m.heightCm)
   return positions
 }
 
@@ -261,8 +258,6 @@ export function fitHuman(model: HumanModel, m: Measurements): FittedHuman {
   const positions = shape(model, m, measures)
   const sigma = ZONE_SIGMA_SHARE * m.heightCm
   for (let pass = 0; pass < SCALE_PASSES; pass += 1) {
-    // Масштаб сечений раздувает и живот, поэтому перед каждым проходом он снова убирается.
-    flattenBelly(model, positions, m.heightCm)
     const measured = measure(model, positions, m.heightCm)
     for (const zone of zones) {
       const target = m[ZONE_MEASURE[zone]] as number
