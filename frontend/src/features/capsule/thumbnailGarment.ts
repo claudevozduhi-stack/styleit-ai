@@ -1,5 +1,5 @@
-// Миниатюра вещи для карточек капсулы: какую вещь и на какой фигуре строить, и как навести
-// на неё камеру. Чистые функции без three.js: их проверяют unit-тесты.
+// Миниатюра вещи для карточек капсулы в виде каталожного фото: какую вещь и на какой
+// фигуре строить, и как навести на неё камеру. Чистые функции без three.js: их проверяют unit-тесты.
 // Фото магазинов не используются (авторское право): картинку рисует наш 3D-код.
 import type { MeshData } from '../avatar/loft'
 import type { SizeOption } from '../../types/analysis'
@@ -81,22 +81,27 @@ export function garmentBounds(data: GarmentSceneData): Bounds | null {
   return min[0] <= max[0] ? { min, max } : null
 }
 
-/** Положение камеры и точка, на которую она смотрит, см. */
+/** Кадр каталожного снимка: камера строго спереди и половина высоты кадра, см. */
 export interface Framing {
   position: [number, number, number]
   target: [number, number, number]
+  /** Половина высоты видимой области (ортографическая камера), см. */
+  halfHeight: number
 }
 
-/** Поле вокруг вещи: доля кадра, которая остаётся пустой по краям. */
-const FRAME_MARGIN = 1.12
-/** Камера чуть выше центра вещи (доля высоты вещи): видно горловину, как на фото каталога. */
-const CAMERA_LIFT_SHARE = 0.12
+/** Поле вокруг вещи: доля кадра, которая остаётся пустой по краям (место для метки бренда). */
+const FRAME_MARGIN = 1.32
+/** Вещь чуть ниже центра кадра (доля половины кадра): сверху метка бренда, снизу тень. */
+const FRAME_DROP_SHARE = 0.06
+/** Расстояние камеры от передней поверхности вещи, см: у ортографической камеры масштаб от него не зависит. */
+const CAMERA_GAP_CM = 200
 
 /**
- * Камера спереди, на таком расстоянии, чтобы вещь целиком вошла в кадр с полями:
- * по высоте — по вертикальному углу обзора, по ширине — с учётом пропорций кадра.
+ * Каталожный кадр: камера смотрит строго спереди без перспективы (как плоское фото
+ * товара на белом фоне), а видимая область охватывает вещь целиком с полями: по высоте
+ * или по ширине с учётом пропорций кадра — что окажется больше.
  */
-export function frameGarment(bounds: Bounds, aspect: number, verticalFovDeg: number): Framing {
+export function frameGarment(bounds: Bounds, aspect: number): Framing {
   const center = bounds.min.map((low, axis) => (low + (bounds.max[axis] as number)) / 2) as [
     number,
     number,
@@ -104,14 +109,11 @@ export function frameGarment(bounds: Bounds, aspect: number, verticalFovDeg: num
   ]
   const width = bounds.max[0] - bounds.min[0]
   const height = bounds.max[1] - bounds.min[1]
-  const depth = bounds.max[2] - bounds.min[2]
-  const halfTan = Math.tan((verticalFovDeg * Math.PI) / 360)
-  const fitHeight = height / 2 / halfTan
-  const fitWidth = width / 2 / (halfTan * aspect)
-  // Расстояние от передней поверхности вещи, поэтому добавляется половина глубины.
-  const distance = Math.max(fitHeight, fitWidth) * FRAME_MARGIN + depth / 2
+  const halfHeight = (Math.max(height, width / aspect) / 2) * FRAME_MARGIN
+  const lift = FRAME_DROP_SHARE * halfHeight
   return {
-    position: [center[0], center[1] + CAMERA_LIFT_SHARE * height, center[2] + distance],
-    target: center,
+    position: [center[0], center[1] + lift, bounds.max[2] + CAMERA_GAP_CM],
+    target: [center[0], center[1] + lift, center[2]],
+    halfHeight,
   }
 }
