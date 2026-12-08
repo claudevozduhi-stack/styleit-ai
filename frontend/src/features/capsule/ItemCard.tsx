@@ -1,8 +1,9 @@
-// Карточка вещи капсулы: цвет вместо фото, размер, цена и ссылки на примерку и магазин.
+// Карточка вещи капсулы: 3D-миниатюра вместо фото, размер, цена и ссылки на примерку и магазин.
 import { Box, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Swatch } from '../../components/Swatch'
 import type { Confidence, LookItem } from '../../types/analysis'
+import { GarmentThumbnail } from './GarmentThumbnail'
 import { formatKzt } from './labels'
 
 const CONFIDENCE_LABELS: Record<Confidence, string> = {
@@ -18,7 +19,10 @@ const CARD_TEXTURE = 'url(/textures/fabric-knit-rough.jpg)'
 const FOLDS =
   'linear-gradient(100deg, rgba(0,0,0,0.10), transparent 28%, rgba(255,255,255,0.10) 52%, transparent 70%, rgba(0,0,0,0.12))'
 
-/** Карточка вещи: вместо фото магазина — полотно цвета вещи (фото защищены авторским правом). */
+/**
+ * Карточка вещи: вместо фото магазина (они защищены авторским правом) — миниатюра из нашей
+ * 3D-модели вещи; пока она рисуется или если 3D недоступно — полотно цвета вещи.
+ */
 export function ItemCard({ item }: { item: LookItem }) {
   const { product } = item
   return (
@@ -37,6 +41,10 @@ export function ItemCard({ item }: { item: LookItem }) {
           aria-hidden
           className="absolute inset-0 opacity-30 mix-blend-overlay transition-transform duration-[1200ms] ease-(--ease-soft) group-hover:scale-110"
           style={{ backgroundImage: CARD_TEXTURE, backgroundSize: '160px', filter: 'contrast(9)' }}
+        />
+        <GarmentThumbnail
+          product={product}
+          className="transition-transform duration-[1200ms] ease-(--ease-soft) group-hover:scale-105"
         />
         <span className="absolute top-3 left-3 rounded-sm bg-white/90 px-2 py-1 text-[10px] font-medium tracking-[0.18em] text-ink uppercase backdrop-blur">
           {product.brand}

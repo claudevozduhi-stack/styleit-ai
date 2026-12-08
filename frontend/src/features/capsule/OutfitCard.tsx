@@ -2,10 +2,14 @@
 import { Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Swatch } from '../../components/Swatch'
+import { GarmentThumbnail } from './GarmentThumbnail'
 import { ITEM_FORMS, formatKzt, pluralRu } from './labels'
 import { scorePercent, type Outfit } from './outfits'
 
-/** Карточка-ссылка: полосы цветов вещей, название, цена, оценка и сильные стороны образа. */
+/**
+ * Карточка-ссылка: вещи образа рядом (3D-миниатюры поверх полос их цветов), название,
+ * цена, оценка и сильные стороны образа.
+ */
 export function OutfitCard({ outfit }: { outfit: Outfit }) {
   return (
     <li>
@@ -18,9 +22,11 @@ export function OutfitCard({ outfit }: { outfit: Outfit }) {
           {outfit.items.map((item) => (
             <span
               key={item.product.id}
-              className="flex-1 transition-[flex-grow] duration-700 ease-(--ease-soft) group-hover:first:flex-[1.6]"
+              className="relative flex-1 transition-[flex-grow] duration-700 ease-(--ease-soft) group-hover:first:flex-[1.6]"
               style={{ backgroundColor: item.product.color_hex }}
-            />
+            >
+              <GarmentThumbnail product={item.product} className="p-1" />
+            </span>
           ))}
         </div>
         <div className="space-y-3 p-5">
