@@ -5,6 +5,7 @@ import { Suspense, lazy, type ComponentType } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { EmptyState } from './components/PageHeader'
+import { ThumbnailHost } from './features/capsule/ThumbnailHost'
 import { HomePage } from './pages/HomePage'
 
 /**
@@ -60,6 +61,8 @@ export default function App() {
           />
         </Routes>
       </Suspense>
+      {/* Скрытая 3D-сцена миниатюр вещей: одна на всё приложение, работает по запросу карточек. */}
+      <ThumbnailHost />
     </Layout>
   )
 }

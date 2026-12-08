@@ -96,7 +96,7 @@ const ENVIRONMENT_BLUR = 0.4
  * Окружение-«комната» из three.js (генерируется кодом, без внешних файлов): даёт
  * рассеянный отражённый свет со всех сторон, поэтому ткань и кожа выглядят объёмно.
  */
-function StudioEnvironment() {
+export function StudioEnvironment() {
   const renderer = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   useEffect(() => {
@@ -121,7 +121,7 @@ function StudioEnvironment() {
  * холодноватый заполняющий с другой стороны и контровой сзади — он отделяет силуэт и
  * волосы-брови от фона, как на fashion-съёмке. Рассеянный свет снизу тёплый, как от пола.
  */
-function StudioLights({ height }: { height: number }) {
+export function StudioLights({ height }: { height: number }) {
   return (
     <>
       <hemisphereLight args={['#f4f6ff', '#d9c8b6', 0.5]} />

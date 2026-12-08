@@ -65,14 +65,22 @@ export async function loadFabricMaps(kind: FabricKind): Promise<FabricMaps> {
  * Пока загрузка идёт или если она не удалась, возвращает null.
  */
 export function useFabricMaps(kind: FabricKind): FabricMaps | null {
-  const query = useQuery({
+  const query = useQuery(fabricMapsQuery(kind))
+  return query.data ?? null
+}
+
+/**
+ * Параметры запроса карт ткани для TanStack Query: общие для примерочной и миниатюр
+ * капсулы, поэтому каждая ткань качается один раз на обе.
+ */
+export function fabricMapsQuery(kind: FabricKind) {
+  return {
     queryKey: ['fabric-maps', kind],
     queryFn: () => loadFabricMaps(kind),
     staleTime: Infinity,
     gcTime: Infinity,
     retry: 1,
-  })
-  return query.data ?? null
+  }
 }
 
 /** Процедурный рельеф ткани: запасной вариант, пока карты-сканы не загружены. */
