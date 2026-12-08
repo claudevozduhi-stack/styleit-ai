@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { capsule } from '../../tests/fixtures'
 import { ThumbnailHost } from './ThumbnailHost'
-import { DEFAULT_MEASUREMENTS, thumbnailGarment } from './thumbnailGarment'
+import { STANDARD_FIGURES, thumbnailGarment } from './thumbnailGarment'
 import { hasThumbnailWork, requestThumbnail, resetThumbnails } from './thumbnailStore'
 
 const product = capsule.looks[0]!.items[0]!.product
@@ -17,7 +17,7 @@ describe('ThumbnailHost', () => {
     act(() =>
       requestThumbnail({
         key: 'k',
-        measurements: DEFAULT_MEASUREMENTS.female,
+        measurements: STANDARD_FIGURES.female,
         garment: thumbnailGarment(product),
       }),
     )
