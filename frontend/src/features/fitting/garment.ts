@@ -27,6 +27,8 @@ import {
 } from './drape'
 import { garmentLengthFor, specWithLength } from './garmentLength'
 import { specWithNeckline } from './neckline'
+import { sleeveLengthFor, specWithSleeves } from './sleeves'
+import { collarKindFor } from './collars'
 import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
@@ -71,6 +73,8 @@ export interface GarmentSpec {
   /** Нижний край рукава; null — без рукавов. */
   sleeveBottom: ((l: Landmarks, h: number) => number) | null
   legs: boolean
+  /** Низ штанин (укороченные брюки, кюлоты); по умолчанию — щиколотка. */
+  legBottom?: (l: Landmarks, h: number) => number
   /** Юбка или платье: низ расклёшен до этой высоты. */
   hem?: { y: (l: Landmarks, h: number) => number; flare: number }
 }
@@ -387,7 +391,7 @@ function limbParts(
         widenLegSection(section, cutGirthAt(legCut, reference, section.y), easeCm)
       const part = make(
         'leg',
-        sliceSections(leg.sections, l.ankleY, legTop),
+        sliceSections(leg.sections, spec.legBottom?.(l, h) ?? l.ankleY, legTop),
         legEase,
         legStrain,
         0,
@@ -531,10 +535,14 @@ export function buildGarment(
   mode: ColorMode,
   title = '',
 ): GarmentPart[] {
-  const spec = specWithNeckline(
-    specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title)),
-    category,
-    title,
+  const spec = specWithSleeves(
+    specWithNeckline(
+      specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title)),
+      category,
+      title,
+      collarKindFor(category, title) === 'none',
+    ),
+    sleeveLengthFor(category, title),
   )
   const fabric = fabricFor(category, title)
   const drape = drapeFor(fabric)

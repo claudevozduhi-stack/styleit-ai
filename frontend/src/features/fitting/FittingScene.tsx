@@ -28,7 +28,8 @@ import { Cyclorama, FloorShadow } from './StudioMeshes'
 import type { ColorMode } from './garment'
 import { buildOutfit, type SceneGarment } from './layers'
 import { bodyMeshes, outfitSceneData } from './scene'
-import { CM_TO_M } from './studio'
+import { CM_TO_M, SHADOW, SHADOW_TYPE } from './studio'
+import { fadeFloorShadow, type ShaderSource } from './floorShadowFade'
 import { loadLocationAssets, type LocationAssets } from './locationAssets'
 import { LocationBackdrop, LocationEnvironment, LocationSun } from './LocationMeshes'
 import { humanModelQuery } from './preload'
@@ -60,6 +61,11 @@ export interface FittingSceneProps {
 
 /** Белые вершины тела: цвет кожи задаёт материал, вершины несут только затенение впадин. */
 const BODY_VERTEX_COLOR = [1, 1, 1] as const
+
+/** Тень на полу студии гаснет к дальнему краю (см. floorShadowFade.ts). */
+function applyFloorShadowFade(shader: ShaderSource): void {
+  Object.assign(shader, fadeFloorShadow(shader))
+}
 
 /** Вращение камеры вокруг фигуры; сдвиг отключён, приближение ограничено (до лица). */
 function CameraControls({ targetY }: { targetY: number }) {
@@ -124,15 +130,16 @@ function StudioLights({ height }: { height: number }) {
         color="#fff4e8"
         intensity={1.6}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={SHADOW.mapSize}
+        shadow-mapSize-height={SHADOW.mapSize}
         shadow-camera-left={-1.2}
         shadow-camera-right={1.2}
         shadow-camera-top={2.2}
         shadow-camera-bottom={-0.2}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-        shadow-radius={8}
+        shadow-bias={SHADOW.bias}
+        shadow-normalBias={SHADOW.normalBias}
+        shadow-radius={SHADOW.radius}
+        shadow-blurSamples={SHADOW.blurSamples}
       />
       <directionalLight position={[-2, height * 0.8, 1.5]} color="#e8eeff" intensity={0.55} />
       <directionalLight position={[-0.6, height + 0.6, -2.5]} color="#fff8f0" intensity={0.9} />
@@ -242,7 +249,7 @@ export default function FittingScene(props: FittingSceneProps) {
   const centerY = heightM * CAMERA_TARGET_SHARE
   return (
     <Canvas
-      shadows="soft"
+      shadows={SHADOW_TYPE}
       camera={{ position: [0, centerY, CAMERA_DISTANCE_M], fov: 40 }}
       dpr={[1, 2]}
     >
@@ -262,9 +269,13 @@ export default function FittingScene(props: FittingSceneProps) {
           </group>
         </>
       )}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      {/* В студии тень гаснет вдаль, как от софтбокса; на улице солнце даёт длинную ровную тень. */}
+      <mesh key={place ? 'location' : 'studio'} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[SHADOW_FLOOR_RADIUS_M, 64]} />
-        <shadowMaterial opacity={place?.look.shadowOpacity ?? STUDIO_SHADOW_OPACITY} />
+        <shadowMaterial
+          opacity={place?.look.shadowOpacity ?? STUDIO_SHADOW_OPACITY}
+          onBeforeCompile={place ? undefined : applyFloorShadowFade}
+        />
       </mesh>
       <group scale={CM_TO_M}>
         <FloorShadow casters={casters} />

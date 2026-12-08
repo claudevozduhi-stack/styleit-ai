@@ -5,9 +5,10 @@
 import type { MeshData, Rgb } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import { gridMesh } from './collarGrid'
-import { isCardigan } from './neckline'
+import { HIGH_COLLAR_TITLE, isCardigan } from './neckline'
 import type { GarmentPart } from './garment'
 import type { Vec3 } from './surfacePath'
+import { POLO_TITLE } from './titleDetails'
 import { distanceFromAxis, surfacePoint, torsoRings, type SurfaceRing } from './torsoSurface'
 
 /** Вид детали у горловины. */
@@ -15,27 +16,51 @@ export type CollarKind = 'hood' | 'shirt' | 'stand' | 'mock' | 'lapels' | 'none'
 
 const FRONT = Math.PI / 2
 
+/**
+ * Трикотаж без капюшона: джемпер, свитер, кардиган, вязаный жакет, свитшот и толстовка
+ * (в каталоге Mango капюшон у толстовки всегда назван словом «капюшон»).
+ */
+const KNITWEAR =
+  /джемпер|свитер|пуловер|кардиган|жакет|свитшот|толстовк|кофт|sweater|jumper|cardigan|sweatshirt/i
+
+/** Деталь у горловины трикотажного верха (категория «худи»). */
+function knitCollarFor(title: string): CollarKind {
+  if (/капюш|худи|hood/i.test(title)) return 'hood'
+  if (/лацкан/i.test(title)) return 'lapels'
+  // Высокий воротник с застёжкой (кардиган, молния) — стойка с разрезом спереди.
+  if (HIGH_COLLAR_TITLE.test(title)) {
+    return isCardigan('hoodie', title) || /молни|zip/i.test(title) ? 'stand' : 'mock'
+  }
+  if (/стойк/i.test(title)) return 'stand'
+  if (/отложн/i.test(title) || POLO_TITLE.test(title)) return 'shirt'
+  // Кардиган застёгивается ниже горловины: вырез без воротника.
+  if (isCardigan('hoodie', title)) return 'none'
+  // Молния до горловины (свитшот, джемпер, толстовка) поднимается невысокой стойкой.
+  if (/молни|zip/i.test(title)) return 'stand'
+  if (/куртк/i.test(title)) return 'stand'
+  return KNITWEAR.test(title) ? 'none' : 'hood'
+}
+
+/** Деталь у горловины куртки, пиджака или пальто. */
+function jacketCollarFor(title: string): CollarKind {
+  if (/капюш|hood/i.test(title)) return 'hood'
+  if (/стойк|воронк/i.test(title) || HIGH_COLLAR_TITLE.test(title)) return 'stand'
+  if (/рубашечн/i.test(title)) return 'shirt'
+  if (/жакет|пиджак|блейзер|blazer/i.test(title)) return 'lapels'
+  // Пальто и тренч без других слов о воротнике — с отложным воротником и лацканами.
+  return /пальто|тренч|coat|trench/i.test(title) ? 'lapels' : 'stand'
+}
+
 /** Вид детали у горловины по категории и названию товара. */
 export function collarKindFor(category: Category, title = ''): CollarKind {
-  const hooded = /капюш|hood/i.test(title)
-  if (category === 'hoodie') {
-    // Кардиган — вязаная кофта на пуговицах с вырезом, без капюшона и воротника.
-    if (isCardigan(category, title) && !hooded) return 'none'
-    if (/стойк/i.test(title)) return 'stand'
-    if (/отложн/i.test(title)) return 'shirt'
-    // Свитшот — круглый вырез без капюшона, если капюшон не назван явно.
-    return /свитшот|sweatshirt/i.test(title) && !hooded ? 'none' : 'hood'
-  }
-  if (category === 'jacket') {
-    if (hooded) return 'hood'
-    return /жакет|пиджак|блейзер|blazer/i.test(title) ? 'lapels' : 'stand'
-  }
+  if (category === 'hoodie') return knitCollarFor(title)
+  if (category === 'jacket') return jacketCollarFor(title)
   if (category === 'shirt') return /стойк/i.test(title) ? 'stand' : 'shirt'
-  // Футболка «с высоким воротником», водолазка — сплошная трикотажная стойка по шее.
+  // Футболка «с высоким воротником», водолазка — сплошная трикотажная стойка по шее;
+  // поло — отложной воротник над короткой планкой.
   if (category === 'tshirt') {
-    return /высок\S* (воротник|горлов)|водолаз|стойк|mock neck|turtleneck/i.test(title)
-      ? 'mock'
-      : 'none'
+    if (HIGH_COLLAR_TITLE.test(title) || /стойк/i.test(title)) return 'mock'
+    return POLO_TITLE.test(title) ? 'shirt' : 'none'
   }
   return 'none'
 }

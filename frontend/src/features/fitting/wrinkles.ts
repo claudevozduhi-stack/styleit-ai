@@ -83,18 +83,26 @@ export function facingWeight(facing: CreaseFacing, angle: number): number {
   }
 }
 
-/** Заломы штанины: гармошка у щиколотки, под коленом и «усы» у джинсов. */
-function legZones(l: Landmarks, fabric: FabricKind): CreaseZone[] {
+/** Штанина, низ которой выше щиколотки на столько, не опирается на стопу, см. */
+const CROPPED_LEG_CM = 3
+
+/**
+ * Заломы штанины: гармошка у щиколотки, под коленом и «усы» у джинсов. Укороченная
+ * штанина (низ legBottom выше щиколотки) до стопы не достаёт — гармошки нет.
+ */
+function legZones(l: Landmarks, fabric: FabricKind, legBottom: number): CreaseZone[] {
   const zones: CreaseZone[] = [
-    {
+    { facing: 'back', depthCm: DEPTH_CM.knee, weight: bump(l.kneeY + 2, 4), strainRelief: 1 },
+  ]
+  if (legBottom < l.ankleY + CROPPED_LEG_CM) {
+    zones.unshift({
       facing: 'around',
       depthCm: DEPTH_CM.stack,
       weight: rampAbove(l.ankleY, STACK_HEIGHT_CM),
       // Даже узкие джинсы собираются у щиколотки, поэтому натяжение снимает только половину.
       strainRelief: 0.5,
-    },
-    { facing: 'back', depthCm: DEPTH_CM.knee, weight: bump(l.kneeY + 2, 4), strainRelief: 1 },
-  ]
+    })
+  }
   if (fabric === 'denim') {
     zones.push({
       facing: 'front',
@@ -131,11 +139,9 @@ export function creaseZones(
   landmarks: Landmarks,
   fabric: FabricKind = fabricFor(category),
 ): CreaseZone[] {
-  if (part.kind === 'leg') return legZones(landmarks, fabric)
-  if (part.kind === 'sleeve') {
-    const bottom = Math.min(...part.rings.map((ring) => ring.y))
-    return sleeveZones(landmarks, bottom)
-  }
+  const bottom = Math.min(...part.rings.map((ring) => ring.y))
+  if (part.kind === 'leg') return legZones(landmarks, fabric, bottom)
+  if (part.kind === 'sleeve') return sleeveZones(landmarks, bottom)
   if (!TOPS.has(category)) return []
   return [
     {

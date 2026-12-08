@@ -4,9 +4,13 @@
 // узнаваемого дизайна марок: вместо фирменных «трёх полосок» рисуется одна полоса.
 import type { Rgb } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
+import { isCardigan } from './neckline'
 
-/** Застёжка по середине переда: молния во всю длину, короткая молния, пуговицы, кнопки. */
-export type Closure = 'none' | 'zip' | 'quarterZip' | 'buttons' | 'snaps'
+/**
+ * Застёжка по середине переда: молния во всю длину, короткая молния, пуговицы, короткая
+ * планка поло на пуговицах, кнопки.
+ */
+export type Closure = 'none' | 'zip' | 'quarterZip' | 'buttons' | 'placket' | 'snaps'
 
 /** Карманы: кенгуру, два кармана по бокам от молнии, один нагрудный, два накладных. */
 export type PocketKind = 'none' | 'kangaroo' | 'split' | 'chest' | 'patchPair'
@@ -42,13 +46,34 @@ const STRIPE_CM = 2.6
 const INSERT_CM = 5
 const PIPING_CM = 0.5
 
-/** Застёжка по названию: у худи без слов о застёжке её нет, у курток — молния. */
+/**
+ * Поло отдельным словом: «полоска» и «полосатый» тоже начинаются с «поло», поэтому слово
+ * не должно продолжаться буквой.
+ */
+export const POLO_TITLE = /(?<![а-яё])поло(?![а-яё])|polo/i
+
+/** Пальто, тренч и пиджак застёгиваются на пуговицы, а не на молнию. */
+const BUTTONED_JACKET = /пальто|тренч|пиджак|жакет|блейзер|coat|trench|blazer/i
+
+/** Короткая молния у горловины: у свитшота, джемпера и «воротника на молнии». */
+const SHORT_ZIP = /свитшот|джемпер|свитер|воротник\S*\s+на\s+молни/i
+
+/**
+ * Застёжка по названию: у худи без слов о застёжке её нет, у курток — молния, у кардигана,
+ * вязаного жакета, пальто и пиджака — пуговицы, у поло — короткая планка.
+ */
 function closureFor(category: Category, title: string): Closure {
   if (/кнопк|snap/i.test(title)) return 'snaps'
-  if (/пуговиц|button/i.test(title)) return 'buttons'
+  const zip = /молни|zip/i.test(title)
+  if (POLO_TITLE.test(title)) return zip ? 'quarterZip' : 'placket'
+  if (/пуговиц|клевант|button|toggle/i.test(title)) return 'buttons'
   // «Свитшот с отложным воротником на молнии» — короткая молния у горловины.
-  if (/молни|zip/i.test(title)) return /свитшот|поло|polo/i.test(title) ? 'quarterZip' : 'zip'
-  return category === 'jacket' ? 'zip' : 'none'
+  if (zip) return SHORT_ZIP.test(title) && !isCardigan(category, title) ? 'quarterZip' : 'zip'
+  if (isCardigan(category, title) || (category === 'hoodie' && /жакет/i.test(title))) {
+    return 'buttons'
+  }
+  if (category === 'jacket') return BUTTONED_JACKET.test(title) ? 'buttons' : 'zip'
+  return 'none'
 }
 
 /** Карманы по названию и застёжке. */
@@ -88,12 +113,13 @@ function stripeFor(title: string): SideStripe | null {
 export function titleDetailsFor(category: Category, title = ''): TitleDetails {
   const closure = closureFor(category, title)
   const legs = category === 'trousers' || category === 'jeans'
-  const elasticWaist = legs && /резинк|эластичн|elastic/i.test(title)
+  // Джоггеры и брюки «с поясом на шнурке» всегда на резинке со шнурком.
+  const elasticWaist = legs && /резинк|эластичн|шнур|джоггер|elastic|jogger/i.test(title)
   return {
     closure,
     pocket: pocketFor(category, title, closure),
     elasticWaist,
-    drawstring: elasticWaist && /спортив|sport/i.test(title),
+    drawstring: elasticWaist && /спортив|шнур|джоггер|sport|jogger/i.test(title),
     cuffedLegs: legs && /манжет|джоггер|jogger/i.test(title),
     stripe: stripeFor(title),
   }

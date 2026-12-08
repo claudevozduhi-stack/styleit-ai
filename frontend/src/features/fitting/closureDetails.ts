@@ -1,5 +1,5 @@
 // Застёжки по середине переда: молния во всю длину или короткая у горловины, планка с
-// пуговицами, планка с металлическими кнопками. Рисуются по поверхности ткани, как швы.
+// пуговицами (во всю длину или короткая, как у поло), планка с металлическими кнопками. Рисуются по поверхности ткани, как швы.
 import type { MeshData, Rgb } from '../avatar/loft'
 import { patternCanvas, patternPath, type PatternCanvas } from './patternCanvas'
 import { SEAM_LINE, addLine, stitchLine, type LineStyle, type TrimBuffer } from './seams'
@@ -18,6 +18,9 @@ const BUTTON_STEP_CM = 7.5
 const BUTTON_RADIUS_CM = 0.6
 const SNAP_STEP_CM = 9
 const SNAP_RADIUS_CM = 0.55
+/** Короткая планка поло: длина и шаг трёх пуговиц, см. */
+const POLO_PLACKET_CM = 13
+const POLO_BUTTON_STEP_CM = 4.2
 
 /** Молния от горловины длиной lengthCm: тесьма, зубцы, бегунок, отстрочка. */
 function addZip(buffer: TrimBuffer, canvas: PatternCanvas, lengthCm: number): void {
@@ -65,29 +68,46 @@ function addZip(buffer: TrimBuffer, canvas: PatternCanvas, lengthCm: number): vo
   }
 }
 
+/** Пуговицы планки: шаг, радиус и металл (кнопки) или пуговицы в тон ткани. */
+interface PlacketButtons {
+  step: number
+  radius: number
+  metal: boolean
+}
+
 /**
- * Планка: край планки (шов) и строчка по нему, на ней — пуговицы или кнопки с шагом
- * step. Кнопки металлические, пуговицы — темнее или светлее ткани.
+ * Планка длиной lengthCm от горловины (null — во всю длину переда): край планки (шов) и
+ * строчка по нему, на ней — пуговицы или кнопки. Кнопки металлические, пуговицы — темнее
+ * или светлее ткани. Низ короткой планки закрыт поперечной строчкой.
  */
 function addPlacket(
   buffer: TrimBuffer,
   canvas: PatternCanvas,
-  step: number,
-  radius: number,
-  metal: boolean,
+  buttons: PlacketButtons,
+  lengthCm: number | null = null,
 ): void {
-  const length = frontLength(canvas)
-  addLine(buffer, patternPath(canvas, canvas.front, vertical(1.6, 0.3, length - 0.4)), SEAM_LINE)
-  addLine(
-    buffer,
-    patternPath(canvas, canvas.front, vertical(1.3, 0.3, length - 0.4)),
-    stitchLine(false),
-  )
-  for (let distance = BUTTON_START_CM; distance < length - 3; distance += step) {
+  const full = frontLength(canvas)
+  const length = lengthCm === null ? full : Math.min(lengthCm, full)
+  const end = lengthCm === null ? length - 0.4 : length
+  addLine(buffer, patternPath(canvas, canvas.front, vertical(1.6, 0.3, end)), SEAM_LINE)
+  addLine(buffer, patternPath(canvas, canvas.front, vertical(1.3, 0.3, end)), stitchLine(false))
+  if (lengthCm !== null) {
+    addLine(
+      buffer,
+      patternPath(canvas, canvas.front, [
+        [-1.6, length],
+        [1.6, length],
+      ]),
+      SEAM_LINE,
+    )
+  }
+  // Во всю длину последняя пуговица не ближе 3 см к низу; у короткой планки — до её конца.
+  const last = lengthCm === null ? length - 3 : length - 1.5
+  for (let distance = BUTTON_START_CM; distance < last; distance += buttons.step) {
     const [point] = patternPath(canvas, canvas.front, vertical(0, distance, distance))
     if (!point) continue
-    const color = metal ? ZIP_METAL : tint(point.color, point.color[0] < 0.5 ? 0.4 : -0.3)
-    addButton(buffer, point, radius, color)
+    const color = buttons.metal ? ZIP_METAL : tint(point.color, point.color[0] < 0.5 ? 0.4 : -0.3)
+    addButton(buffer, point, buttons.radius, color)
   }
 }
 
@@ -98,6 +118,13 @@ export function addClosure(buffer: TrimBuffer, mesh: MeshData, closure: Closure)
   if (closure === 'zip') addZip(buffer, canvas, frontLength(canvas))
   else if (closure === 'quarterZip') addZip(buffer, canvas, QUARTER_ZIP_CM)
   else if (closure === 'buttons')
-    addPlacket(buffer, canvas, BUTTON_STEP_CM, BUTTON_RADIUS_CM, false)
-  else addPlacket(buffer, canvas, SNAP_STEP_CM, SNAP_RADIUS_CM, true)
+    addPlacket(buffer, canvas, { step: BUTTON_STEP_CM, radius: BUTTON_RADIUS_CM, metal: false })
+  else if (closure === 'placket')
+    addPlacket(
+      buffer,
+      canvas,
+      { step: POLO_BUTTON_STEP_CM, radius: BUTTON_RADIUS_CM, metal: false },
+      POLO_PLACKET_CM,
+    )
+  else addPlacket(buffer, canvas, { step: SNAP_STEP_CM, radius: SNAP_RADIUS_CM, metal: true })
 }

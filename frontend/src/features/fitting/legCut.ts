@@ -1,4 +1,5 @@
-// Крой штанины по названию товара: облегающие, прямые, широкие и зауженные к манжете брюки.
+// Крой штанины по названию товара: облегающие, прямые, широкие, зауженные к манжете брюки,
+// клёш от колена и брюки-баллоны (объём у колена, сужение к низу).
 // Штанина не повторяет икру и щиколотку, как лосины: ниже бедра она расширяется до
 // ширины кроя и висит почти отвесно. Запас по зонам из размерной сетки (бёдра) не меняется:
 // крой только добавляет ткань ниже бедра, где мерок нет. Чистые функции без three.js.
@@ -6,18 +7,21 @@ import type { Category } from '../../types/catalog'
 import type { Section } from '../avatar/sections'
 
 /** Крой штанины. */
-export type LegCut = 'skinny' | 'straight' | 'wide' | 'tapered'
+export type LegCut = 'skinny' | 'straight' | 'wide' | 'tapered' | 'flare' | 'balloon'
 
 /**
  * Обхват штанины по крою в долях обхвата бедра: под шагом, у колена и у низа. Прямые брюки сходят к
  * колену и дальше идут почти ровно, широкие висят от бедра отвесно, зауженные свободны у
- * колена и собраны манжетой у щиколотки.
+ * колена и собраны манжетой у щиколотки. Клёш облегает бедро и колено и расходится к низу;
+ * баллоны пышные у колена (бочка) и сужаются к щиколотке.
  */
 const CUT_SHARES: Record<LegCut, { top: number; knee: number; hem: number } | null> = {
   skinny: null,
   straight: { top: 0.9, knee: 0.78, hem: 0.7 },
   wide: { top: 1.08, knee: 1.05, hem: 1.05 },
   tapered: { top: 0.95, knee: 0.74, hem: 0 },
+  flare: { top: 0.88, knee: 0.7, hem: 1.12 },
+  balloon: { top: 1.06, knee: 1.12, hem: 0.62 },
 }
 
 /** Зазор между внутренними сторонами широких штанин и серединой тела, см. */
@@ -31,9 +35,15 @@ const MAX_FOLD_BOOST = 2.5
 /** Крой штанины по категории и названию; у вещей без штанин — облегающий (не влияет). */
 export function legCutFor(category: Category, title = ''): LegCut {
   if (category !== 'trousers' && category !== 'jeans') return 'skinny'
-  if (/широк|свободн|палаццо|клёш|клеш|wide|baggy|oversize/i.test(title)) return 'wide'
+  // Сначала особые силуэты: «расклешённые» содержат «клеш», «баллоны» бывают «свободными».
+  if (/клёш|клеш|flare|bootcut/i.test(title)) return 'flare'
+  if (/баллон|шаровар|barrel|balloon/i.test(title)) return 'balloon'
+  if (/широк|свободн|палаццо|кюлот|wide|baggy|oversize/i.test(title)) return 'wide'
   if (/манжет|джоггер|jogger/i.test(title)) return 'tapered'
-  if (/скинни|облега|узк|лосин|леггин|skinny|slim/i.test(title)) return 'skinny'
+  // «В узкую полоску» — про рисунок ткани, а не про крой.
+  if (/скинни|облега|узк(?!\S*\s+полоск)|заужен|лосин|леггин|skinny|slim|tapered/i.test(title)) {
+    return 'skinny'
+  }
   return 'straight'
 }
 
