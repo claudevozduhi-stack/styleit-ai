@@ -14,24 +14,19 @@ import type { GarmentSceneData } from '../fitting/scene'
  */
 export const NEUTRAL_SIZE: SizeOption = { size_label: '', size_order: 0, zones: [], score: 1 }
 
-/** Типичные мерки витринного манекена, когда мерок человека нет или вещь другого пола. */
-export const DEFAULT_MEASUREMENTS: Record<BodyGender, Measurements> = {
-  female: { gender: 'female', heightCm: 168, weightKg: 60, chestCm: 88, waistCm: 68, hipsCm: 96 },
-  male: { gender: 'male', heightCm: 180, weightKg: 78, chestCm: 100, waistCm: 84, hipsCm: 100 },
+/**
+ * Стандартная фигура под вещь: средний рост и почти прямые бока (талия близка к груди и
+ * бёдрам), чтобы вещь выглядела не надетой на человека, а сложенной ровно, как на фото
+ * товара. Одна для всех: миниатюра не подгоняется под мерки пользователя.
+ */
+export const STANDARD_FIGURES: Record<BodyGender, Measurements> = {
+  female: { gender: 'female', heightCm: 168, weightKg: 58, chestCm: 86, waistCm: 78, hipsCm: 90 },
+  male: { gender: 'male', heightCm: 180, weightKg: 75, chestCm: 98, waistCm: 90, hipsCm: 96 },
 }
 
-/**
- * Фигура, на которой строится вещь: мерки человека, если вещь его пола (или унисекс),
- * иначе типичный манекен пола вещи. Так миниатюра показывает посадку на своей фигуре.
- */
-export function thumbnailMeasurements(
-  product: Pick<Product, 'gender'>,
-  saved: Measurements | null,
-): Measurements {
-  if (saved && (product.gender === 'unisex' || product.gender === saved.gender)) return saved
-  const gender: BodyGender =
-    product.gender === 'unisex' ? (saved?.gender ?? 'female') : product.gender
-  return DEFAULT_MEASUREMENTS[gender]
+/** Фигура для вещи: стандартная фигура её пола (унисекс — женская). */
+export function thumbnailMeasurements(product: Pick<Product, 'gender'>): Measurements {
+  return STANDARD_FIGURES[product.gender === 'male' ? 'male' : 'female']
 }
 
 /** Вещь для 3D-сцены в цветах товара и нейтральном размере. */
@@ -46,15 +41,9 @@ export function thumbnailGarment(
   }
 }
 
-/**
- * Ключ кэша миниатюры: товар и фигура. Другие мерки — другая форма вещи, значит и
- * другая картинка.
- */
-export function thumbnailKey(productId: number, measurements: Measurements): string {
-  const { gender, heightCm, weightKg, chestCm, waistCm, hipsCm, shouldersCm, inseamCm } =
-    measurements
-  const body = [heightCm, weightKg, chestCm, waistCm, hipsCm, shouldersCm ?? '', inseamCm ?? '']
-  return `${productId}:${gender}:${body.join('-')}`
+/** Ключ кэша миниатюры: вещь одинакова для всех, поэтому достаточно ID товара. */
+export function thumbnailKey(productId: number): string {
+  return String(productId)
 }
 
 /** Габариты сетки: минимум и максимум по осям x, y, z, см. */

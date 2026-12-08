@@ -4,7 +4,12 @@ import { saveMeasurements } from '../../storage/localStore'
 import { capsule } from '../../tests/fixtures'
 import type { Measurements } from '../../types/body'
 import { GarmentThumbnail } from './GarmentThumbnail'
-import { DEFAULT_MEASUREMENTS, thumbnailGarment, thumbnailKey } from './thumbnailGarment'
+import {
+  STANDARD_FIGURES,
+  thumbnailGarment,
+  thumbnailKey,
+  thumbnailMeasurements,
+} from './thumbnailGarment'
 import {
   disableThumbnails,
   failThumbnail,
@@ -22,7 +27,7 @@ import {
 const product = capsule.looks[0]!.items[0]!.product
 
 function job(key: string): ThumbnailJob {
-  return { key, measurements: DEFAULT_MEASUREMENTS.female, garment: thumbnailGarment(product) }
+  return { key, measurements: STANDARD_FIGURES.female, garment: thumbnailGarment(product) }
 }
 
 describe('thumbnailStore', () => {
@@ -92,7 +97,7 @@ describe('GarmentThumbnail', () => {
     ).toHaveAttribute('src', 'data:image/webp;base64,AAAA')
   })
 
-  it('строит вещь унисекс на мерках человека из браузера', () => {
+  it('не подгоняет вещь под мерки человека из браузера', () => {
     const measurements: Measurements = {
       gender: 'male',
       heightCm: 185,
@@ -104,7 +109,7 @@ describe('GarmentThumbnail', () => {
     saveMeasurements(measurements)
     render(<GarmentThumbnail product={product} />)
     const queued = takeThumbnailJob() as ThumbnailJob
-    expect(queued.measurements).toEqual(measurements)
-    expect(queued.key).toBe(thumbnailKey(product.id, measurements))
+    expect(queued.measurements).toEqual(thumbnailMeasurements(product))
+    expect(queued.key).toBe(thumbnailKey(product.id))
   })
 })

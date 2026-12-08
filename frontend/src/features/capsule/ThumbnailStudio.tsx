@@ -1,23 +1,21 @@
 // Скрытая 3D-сцена, которая рисует миниатюры вещей для карточек капсулы в виде каталожного
-// фото: камера строго спереди без перспективы, ровный мягкий свет, белый фон (фон и тень
+// фото вещи, которая ни на ком не надета: стандартный размер, без складок и объёма тела,
+// камера строго спереди без перспективы, ровный мягкий свет, белый фон (фон и тень
 // добавляет карточка). Сцена одна на всю страницу (браузер даёт лишь несколько
 // WebGL-контекстов), вещи рисуются по очереди той же тканью, узором и кроем, что и в
 // примерочной, но без манекена. Модуль грузится лениво вместе с three.js.
 import { Canvas, useThree } from '@react-three/fiber'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { fitHuman } from '../avatar/humanFit'
-import { humanBodyModel } from '../avatar/humanSections'
-import { smoothModestyAreas } from '../avatar/modestySmoothing'
-import { buildBodyModel, type BodyModel } from '../avatar/sections'
+import { buildBodyModel } from '../avatar/sections'
 import { fabricFor } from '../fitting/fabric'
 import { fabricMapsQuery } from '../fitting/fabricMaps'
 import { StudioEnvironment } from '../fitting/FittingScene'
 import { GarmentGroup } from '../fitting/GarmentMeshes'
 import { buildOutfit } from '../fitting/layers'
-import { humanModelQuery } from '../fitting/preload'
 import { outfitSceneData, type GarmentSceneData } from '../fitting/scene'
 import { CM_TO_M } from '../fitting/studio'
+import { pressFlat, smoothParts } from './flatLay'
 import { frameGarment, garmentBounds, type Framing } from './thumbnailGarment'
 import {
   failThumbnail,
@@ -45,24 +43,9 @@ interface Shot {
 }
 
 /**
- * Фигура, на которой строится вещь: тело MakeHuman, как в примерочной (с тем же
- * сглаживанием), а если модель не загрузилась — процедурная фигура.
- */
-async function garmentBody(job: ThumbnailJob, queryClient: QueryClient): Promise<BodyModel> {
-  try {
-    const model = await queryClient.ensureQueryData(humanModelQuery())
-    const fitted = fitHuman(model, job.measurements)
-    smoothModestyAreas(model, fitted)
-    return humanBodyModel(model, fitted)
-  } catch (error) {
-    console.warn('Модель тела недоступна, миниатюра строится на процедурной фигуре', error)
-    return buildBodyModel(job.measurements)
-  }
-}
-
-/**
  * Готовит кадр: дожидается карт ткани (без них картинка была бы без фактуры), строит вещь
- * на фигуре и наводит на неё камеру.
+ * стандартного размера на гладкой процедурной фигуре без рельефа тела, убирает складки и
+ * заломы, сжимает её по глубине (вещь как будто ни на ком не надета) и наводит камеру.
  */
 async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise<Shot> {
   const { garment } = job
@@ -71,18 +54,15 @@ async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise
   } catch (error) {
     console.warn('Карты ткани не загрузились, миниатюра будет с процедурной фактурой', error)
   }
-  const body = await garmentBody(job, queryClient)
+  const body = buildBodyModel(job.measurements)
   const [parts] = buildOutfit(body, [garment], 'product')
-  const [data] = outfitSceneData(body, [
-    { parts: parts ?? [], category: garment.category, title: garment.title },
+  const [worn] = outfitSceneData(body, [
+    { parts: smoothParts(parts ?? []), category: garment.category, title: garment.title },
   ])
+  const data = worn ? pressFlat(worn) : null
   const bounds = data ? garmentBounds(data) : null
   if (!data || !bounds) throw new Error(`У вещи ${job.key} нет сеток для миниатюры`)
-  return {
-    job,
-    data,
-    framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT),
-  }
+  return { job, data, framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT) }
 }
 
 /**

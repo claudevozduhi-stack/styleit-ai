@@ -1,8 +1,7 @@
 // Очередь и кэш миниатюр вещей. Карточки просят миниатюру, единственная скрытая 3D-сцена
 // (ThumbnailStudio) рисует их по одной и кладёт сюда картинку. Кэш живёт в памяти, пока
 // открыта вкладка: ничего не сохраняется и никуда не отправляется.
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { loadMeasurements } from '../../storage/localStore'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { Measurements } from '../../types/body'
 import type { Product } from '../../types/catalog'
 import type { SceneGarment } from '../fitting/layers'
@@ -117,20 +116,18 @@ export function resetThumbnails(): void {
 }
 
 /**
- * Хук карточки: просит миниатюру вещи на фигуре человека и возвращает адрес картинки,
- * когда она готова (до этого — null, карточка показывает цвет вещи).
+ * Хук карточки: просит миниатюру вещи (стандартный размер, одинаково для всех) и
+ * возвращает адрес картинки, когда она готова (до этого — null, карточка показывает цвет).
  */
 export function useGarmentThumbnail(product: Product): string | null {
-  // Мерки читаются один раз: иначе ключ кэша пересчитывался бы при каждом рендере.
-  const [saved] = useState(loadMeasurements)
   const { id, gender, category, color_hex: colorHex, title } = product
-  const key = thumbnailKey(id, thumbnailMeasurements({ gender }, saved))
+  const key = thumbnailKey(id)
   useEffect(() => {
     requestThumbnail({
       key,
-      measurements: thumbnailMeasurements({ gender }, saved),
+      measurements: thumbnailMeasurements({ gender }),
       garment: thumbnailGarment({ category, color_hex: colorHex, title }),
     })
-  }, [key, gender, saved, category, colorHex, title])
+  }, [key, gender, category, colorHex, title])
   return useSyncExternalStore(subscribeThumbnails, () => thumbnailUrl(key))
 }

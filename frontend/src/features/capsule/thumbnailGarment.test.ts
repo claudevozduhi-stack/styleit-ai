@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { MeshData } from '../avatar/loft'
-import type { Measurements } from '../../types/body'
 import type { GarmentSceneData } from '../fitting/scene'
 import {
-  DEFAULT_MEASUREMENTS,
+  STANDARD_FIGURES,
   NEUTRAL_SIZE,
   frameGarment,
   garmentBounds,
@@ -11,15 +10,6 @@ import {
   thumbnailKey,
   thumbnailMeasurements,
 } from './thumbnailGarment'
-
-const saved: Measurements = {
-  gender: 'male',
-  heightCm: 182,
-  weightKg: 80,
-  chestCm: 102,
-  waistCm: 86,
-  hipsCm: 100,
-}
 
 /** Сетка из указанных точек (остальные массивы для габаритов не нужны). */
 function mesh(points: number[]): MeshData {
@@ -31,15 +21,17 @@ function sceneData(meshes: MeshData[], collars: MeshData[] = []): GarmentSceneDa
 }
 
 describe('thumbnailMeasurements', () => {
-  it('берёт мерки человека для вещи его пола и унисекс', () => {
-    expect(thumbnailMeasurements({ gender: 'male' }, saved)).toBe(saved)
-    expect(thumbnailMeasurements({ gender: 'unisex' }, saved)).toBe(saved)
+  it('берёт стандартную фигуру пола вещи, унисекс — женскую', () => {
+    expect(thumbnailMeasurements({ gender: 'male' })).toBe(STANDARD_FIGURES.male)
+    expect(thumbnailMeasurements({ gender: 'female' })).toBe(STANDARD_FIGURES.female)
+    expect(thumbnailMeasurements({ gender: 'unisex' })).toBe(STANDARD_FIGURES.female)
   })
 
-  it('для вещи другого пола или без мерок берёт типичный манекен', () => {
-    expect(thumbnailMeasurements({ gender: 'female' }, saved)).toBe(DEFAULT_MEASUREMENTS.female)
-    expect(thumbnailMeasurements({ gender: 'male' }, null)).toBe(DEFAULT_MEASUREMENTS.male)
-    expect(thumbnailMeasurements({ gender: 'unisex' }, null)).toBe(DEFAULT_MEASUREMENTS.female)
+  it('у стандартной фигуры почти прямые бока: талия близка к груди и бёдрам', () => {
+    for (const figure of Object.values(STANDARD_FIGURES)) {
+      expect(figure.chestCm - figure.waistCm).toBeLessThanOrEqual(10)
+      expect(figure.hipsCm - figure.waistCm).toBeLessThanOrEqual(12)
+    }
   })
 })
 
@@ -57,12 +49,9 @@ describe('thumbnailGarment', () => {
 })
 
 describe('thumbnailKey', () => {
-  it('различает товары и фигуры, но стабилен для одинаковых', () => {
-    const key = thumbnailKey(5, saved)
-    expect(thumbnailKey(5, { ...saved })).toBe(key)
-    expect(thumbnailKey(6, saved)).not.toBe(key)
-    expect(thumbnailKey(5, { ...saved, waistCm: 90 })).not.toBe(key)
-    expect(thumbnailKey(5, { ...saved, inseamCm: 80 })).not.toBe(key)
+  it('зависит только от товара: картинка одинакова для всех', () => {
+    expect(thumbnailKey(5)).toBe(thumbnailKey(5))
+    expect(thumbnailKey(6)).not.toBe(thumbnailKey(5))
   })
 })
 
