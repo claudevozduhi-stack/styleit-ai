@@ -78,36 +78,34 @@ describe('garmentBounds', () => {
 })
 
 describe('frameGarment', () => {
-  const bounds = {
-    min: [-25, 90, -12] as [number, number, number],
-    max: [25, 150, 12] as [number, number, number],
-  }
+  const low: [number, number, number] = [-25, 90, -12]
+  const high: [number, number, number] = [25, 150, 12]
+  const bounds = { min: low, max: high }
 
-  it('смотрит в центр вещи спереди, чуть сверху', () => {
-    const framing = frameGarment(bounds, 0.8, 22)
-    expect(framing.target).toEqual([0, 120, 0])
+  it('смотрит строго спереди, без наклона, вещь чуть ниже центра кадра', () => {
+    const framing = frameGarment(bounds, 0.8)
     expect(framing.position[0]).toBe(0)
-    expect(framing.position[1]).toBeGreaterThan(120)
-    expect(framing.position[2]).toBeGreaterThan(12)
+    expect(framing.position[1]).toBe(framing.target[1])
+    expect(framing.target[1]).toBeGreaterThan(120)
+    expect(framing.target[1]).toBeLessThan(125)
+    expect(framing.position[2]).toBeGreaterThan(high[2])
   })
 
   it('вещь целиком помещается в кадр по высоте и ширине', () => {
-    const fov = 22
     const aspect = 0.8
-    const framing = frameGarment(bounds, aspect, fov)
-    const distance = framing.position[2] - bounds.max[2]
-    const halfTan = Math.tan((fov * Math.PI) / 360)
-    expect(distance * halfTan * 2).toBeGreaterThanOrEqual(60)
-    expect(distance * halfTan * 2 * aspect).toBeGreaterThanOrEqual(50)
+    const { halfHeight } = frameGarment(bounds, aspect)
+    const { target } = frameGarment(bounds, aspect)
+    expect(target[1] - halfHeight).toBeLessThan(low[1])
+    expect(target[1] + halfHeight).toBeGreaterThan(high[1])
+    expect(halfHeight * aspect).toBeGreaterThan(25)
   })
 
-  it('широкую вещь отодвигает дальше, чем узкую той же высоты', () => {
+  it('для широкой вещи кадр задаёт ширина', () => {
     const wide = {
       min: [-60, 90, -12] as [number, number, number],
-      max: [60, 150, 12] as [number, number, number],
+      max: high.map((v, i) => (i === 0 ? 60 : v)) as [number, number, number],
     }
-    expect(frameGarment(wide, 0.8, 22).position[2]).toBeGreaterThan(
-      frameGarment(bounds, 0.8, 22).position[2],
-    )
+    const { halfHeight } = frameGarment(wide, 0.8)
+    expect(halfHeight * 2 * 0.8).toBeGreaterThanOrEqual(120)
   })
 })

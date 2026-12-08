@@ -1,7 +1,8 @@
-// Скрытая 3D-сцена, которая рисует миниатюры вещей для карточек капсулы. Сцена одна на
-// всю страницу (браузер даёт лишь несколько WebGL-контекстов), вещи рисуются по очереди
-// той же тканью, узором и кроем, что и в примерочной, но без манекена — как на фото
-// «невидимого манекена» в каталоге. Модуль грузится лениво вместе с three.js.
+// Скрытая 3D-сцена, которая рисует миниатюры вещей для карточек капсулы в виде каталожного
+// фото: камера строго спереди без перспективы, ровный мягкий свет, белый фон (фон и тень
+// добавляет карточка). Сцена одна на всю страницу (браузер даёт лишь несколько
+// WebGL-контекстов), вещи рисуются по очереди той же тканью, узором и кроем, что и в
+// примерочной, но без манекена. Модуль грузится лениво вместе с three.js.
 import { Canvas, useThree } from '@react-three/fiber'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -11,7 +12,7 @@ import { smoothModestyAreas } from '../avatar/modestySmoothing'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
 import { fabricFor } from '../fitting/fabric'
 import { fabricMapsQuery } from '../fitting/fabricMaps'
-import { StudioEnvironment, StudioLights } from '../fitting/FittingScene'
+import { StudioEnvironment } from '../fitting/FittingScene'
 import { GarmentGroup } from '../fitting/GarmentMeshes'
 import { buildOutfit } from '../fitting/layers'
 import { humanModelQuery } from '../fitting/preload'
@@ -33,8 +34,6 @@ const FRAME_WIDTH = 320
 const FRAME_HEIGHT = 400
 /** Плотность пикселей кадра: картинка чёткая и на экранах с высокой плотностью. */
 const FRAME_DPR = 2
-/** Узкий угол обзора, как у длиннофокусного объектива: без искажений перспективы. */
-const CAMERA_FOV_DEG = 22
 /** Сжатие картинки (WebP); браузеры без WebP вернут PNG. */
 const IMAGE_QUALITY = 0.9
 
@@ -43,7 +42,6 @@ interface Shot {
   job: ThumbnailJob
   data: GarmentSceneData
   framing: Framing
-  heightM: number
 }
 
 /**
@@ -83,9 +81,23 @@ async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise
   return {
     job,
     data,
-    framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT, CAMERA_FOV_DEG),
-    heightM: body.heightCm * CM_TO_M,
+    framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT),
   }
+}
+
+/**
+ * Свет предметной съёмки: сильный рассеянный свет почти без теней и мягкий основной
+ * спереди сверху — объём ткани и складки читаются, но вещь освещена ровно, как в лайтбоксе.
+ * Направленный свет светит в начало координат, поэтому задаются только направления.
+ */
+function PackshotLights() {
+  return (
+    <>
+      <hemisphereLight args={['#ffffff', '#e9e6e1', 1.1]} />
+      <directionalLight position={[0.3, 1, 2]} color="#ffffff" intensity={1.1} />
+      <directionalLight position={[-1.5, 0.4, 1]} color="#ffffff" intensity={0.45} />
+    </>
+  )
 }
 
 /** Наводит камеру, рисует кадр один раз и отдаёт картинку. */
@@ -98,6 +110,8 @@ function Snapshot({ shot, onCapture }: { shot: Shot; onCapture: (url: string) =>
     const [targetX, targetY, targetZ] = shot.framing.target
     camera.position.set(x * CM_TO_M, y * CM_TO_M, z * CM_TO_M)
     camera.lookAt(targetX * CM_TO_M, targetY * CM_TO_M, targetZ * CM_TO_M)
+    // Ортографическая камера r3f меряет кадр в пикселях: масштаб — пикселей на метр.
+    camera.zoom = FRAME_HEIGHT / 2 / (shot.framing.halfHeight * CM_TO_M)
     camera.updateProjectionMatrix()
     // Сетки вещи уже в сцене (эффекты идут после монтирования): рисуем кадр сразу.
     gl.render(scene, camera)
@@ -172,12 +186,13 @@ export default function ThumbnailStudio() {
         frameloop="never"
         dpr={FRAME_DPR}
         gl={{ alpha: true, preserveDrawingBuffer: true, antialias: true }}
-        camera={{ fov: CAMERA_FOV_DEG, near: 0.05, far: 20 }}
+        orthographic
+        camera={{ near: 0.05, far: 20 }}
       >
         <StudioEnvironment />
         {shot && (
           <>
-            <StudioLights height={shot.heightM} />
+            <PackshotLights />
             <group scale={CM_TO_M}>
               <GarmentGroup data={shot.data} garment={shot.job.garment} colorMode="product" />
             </group>
