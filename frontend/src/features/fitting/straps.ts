@@ -1,7 +1,7 @@
 // Бретели и лямки платья: лента от верхнего края переда через плечо к краю спинки. Форма
 // ленты снимается с самого тела (вершины туловища скана и уже надетых вещей) лучами в
 // вертикальной плоскости, поэтому бретель ложится на плечо, а не проходит сквозь него.
-// Сарафан и платье «на бретелях» — тонкие бретели, остальные платья — широкие лямки.
+// Сарафан и платье «на бретелях» — тонкие бретели, остальные платья и майки — широкие лямки.
 // Чистые функции без three.js.
 import { loftMesh, toRing, type MeshData, type Rgb } from '../avatar/loft'
 import { PART } from '../avatar/humanModel'
@@ -9,6 +9,7 @@ import type { BodyModel, BodySurface } from '../avatar/sections'
 import type { Category } from '../../types/catalog'
 import { gridMesh } from './collarGrid'
 import type { GarmentPart } from './garment'
+import { sleeveLengthFor } from './sleeves'
 import type { Vec3 } from './surfacePath'
 
 /** Ширина бретели и её место на плече. */
@@ -37,6 +38,10 @@ const SMOOTH_PASSES = 3
 
 /** Бретели по категории и названию; null — у вещи нет бретелей. */
 export function strapSpecFor(category: Category, title = ''): StrapSpec | null {
+  // Верх без рукавов (майка) держится на лямках, как платье без рукавов.
+  if (sleeveLengthFor(category, title) === 'none') {
+    return /бретел|strap/i.test(title) ? THIN_STRAP : WIDE_STRAP
+  }
   if (category !== 'dress') return null
   return /бретел|сарафан|strap/i.test(title) ? THIN_STRAP : WIDE_STRAP
 }

@@ -34,17 +34,26 @@ const CARDIGAN_NECK: NecklineCut = { kind: 'v', depthCm: 20, halfAngle: 0.6 }
 /** Открытый круглый вырез (лодочка, «круглый вырез» у платьев). */
 const SCOOP_NECK: NecklineCut = { kind: 'scoop', depthCm: 6, halfAngle: 1.05 }
 
+/** Высокий воротник: водолазка, «с высоким воротником» или «высокой горловиной». */
+export const HIGH_COLLAR_TITLE = /высок\S* (воротник|горлов)|водолаз|mock neck|turtleneck/i
+
 /** Кардиган: вязаная кофта на пуговицах (в каталоге — категория худи). */
 export function isCardigan(category: Category, title = ''): boolean {
   return category === 'hoodie' && /кардиган|cardigan/i.test(title)
 }
 
 /**
- * Крой верха с горловиной по названию: у кардигана горловина у основания шеи, а не
- * под подбородком, как у худи, — иначе вырез поднимается по шее воронкой.
+ * Крой верха с горловиной по названию: у кардигана и у джемпера, свитера или свитшота без
+ * воротника (collarless) горловина у основания шеи, а не под подбородком, как у худи, —
+ * иначе вырез поднимается по шее воронкой.
  */
-export function specWithNeckline(spec: GarmentSpec, category: Category, title = ''): GarmentSpec {
-  if (!isCardigan(category, title)) return spec
+export function specWithNeckline(
+  spec: GarmentSpec,
+  category: Category,
+  title = '',
+  collarless = false,
+): GarmentSpec {
+  if (!isCardigan(category, title) && !(category === 'hoodie' && collarless)) return spec
   return { ...spec, torso: (l, h) => [spec.torso(l, h)[0], l.neckBaseY] }
 }
 
@@ -52,7 +61,8 @@ export function specWithNeckline(spec: GarmentSpec, category: Category, title = 
 export function necklineFor(category: Category, title = ''): NecklineCut | null {
   if (!NECKED.has(category)) return null
   // Кардиган на пуговицах застёгивается ниже горловины: спереди глубокий V-вырез.
-  if (isCardigan(category, title)) return CARDIGAN_NECK
+  // Кардиган с высоким воротником застёгивается до шеи — выреза нет, сверху стойка.
+  if (isCardigan(category, title)) return HIGH_COLLAR_TITLE.test(title) ? null : CARDIGAN_NECK
   if (/v-образн|v-вырез|v-neck|клиновидн/i.test(title)) return V_NECK
   if (/глубок\S* вырез|scoop|вырез-лодочк|лодочк/i.test(title)) return SCOOP_NECK
   return null

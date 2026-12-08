@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react'
 import { GroundedSkybox } from 'three/examples/jsm/objects/GroundedSkybox.js'
 import type { LocationAssets } from './locationAssets'
 import { panoramaTurnDeg, sunLightPosition, turnedBearing, type PanoramaLook } from './locations'
+import { SHADOW } from './studio'
 
 const DEGREE = Math.PI / 180
 
@@ -86,17 +87,18 @@ export function LocationSun({ look }: { look: PanoramaLook }) {
       position={position}
       intensity={look.sunIntensity}
       castShadow
-      shadow-mapSize-width={2048}
-      shadow-mapSize-height={2048}
+      shadow-mapSize-width={SHADOW.mapSize}
+      shadow-mapSize-height={SHADOW.mapSize}
       shadow-camera-left={-SHADOW_HALF_SIZE_M}
       shadow-camera-right={SHADOW_HALF_SIZE_M}
       shadow-camera-top={SHADOW_HALF_SIZE_M}
       shadow-camera-bottom={-SHADOW_HALF_SIZE_M}
       shadow-camera-near={0.5}
       shadow-camera-far={SUN_DISTANCE_M * 2}
-      shadow-bias={-0.0004}
-      shadow-normalBias={0.02}
-      shadow-radius={12}
+      shadow-bias={SHADOW.bias}
+      shadow-normalBias={SHADOW.normalBias}
+      shadow-radius={SHADOW.radius}
+      shadow-blurSamples={SHADOW.blurSamples}
     />
   )
 }

@@ -134,42 +134,89 @@ function hoodieDetails(hooded: boolean, details: TitleDetails): GarmentExtras {
   }
 }
 
-/** Детали куртки: молния или кнопки и манжеты. */
-function jacketDetails(details: TitleDetails): GarmentExtras {
+/**
+ * Детали куртки: молния или пуговицы и манжеты. У бомбера низ и манжеты — трикотажная
+ * резинка в рубчик.
+ */
+function jacketDetails(details: TitleDetails, bomber: boolean): GarmentExtras {
   return (buffer, part, mesh) => {
-    if (part.kind === 'torso') addClosure(buffer, mesh, details.closure)
-    else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addCuff(buffer, mesh, 5)
+    if (part.kind === 'torso') {
+      addClosure(buffer, mesh, details.closure)
+      if (bomber) addRib(buffer, mesh, 6)
+    } else if (part.kind === 'sleeve' && mesh.layout?.openBottom) {
+      if (bomber) addRib(buffer, mesh, 5)
+      else addCuff(buffer, mesh, 5)
+    }
   }
 }
 
-/** Пиджак или жакет: борт с двумя пуговицами по середине переда вместо молнии. */
-function addTailoredFront(buffer: TrimBuffer, mesh: MeshData): void {
+/** Борт пиджака или пальто: однобортный или двубортный, сколько пуговиц и где. */
+interface TailoredFront {
+  /** Двубортный: края бортов заходят друг на друга, пуговицы в два ряда. */
+  double: boolean
+  /** Пуговицы по высоте в долях длины переда от горловины. */
+  buttonShares: number[]
+}
+
+/** Сдвиг края верхнего борта двубортного пиджака и половина расстояния между рядами, см. */
+const DOUBLE_EDGE_CM = 7
+const DOUBLE_ROW_CM = 5
+
+/**
+ * Борт пиджака или пальто по середине переда: шов края борта и пуговицы. У двубортного
+ * край смещён в сторону, а пуговицы идут двумя рядами.
+ */
+function addTailoredFront(buffer: TrimBuffer, mesh: MeshData, front: TailoredFront): void {
   if (!mesh.layout) return
   const canvas = patternCanvas(mesh, mesh.layout, 'top')
   const length = frontLength(canvas)
-  addLine(buffer, patternPath(canvas, canvas.front, vertical(0, 0.4, length - 0.4)), SEAM_LINE)
-  for (const distance of [length * 0.45, length * 0.62]) {
-    const [point] = patternPath(canvas, canvas.front, vertical(1.6, distance, distance))
-    if (point) addButton(buffer, point, 0.9, tint(point.color, -0.4))
+  const edge = front.double ? DOUBLE_EDGE_CM : 0
+  addLine(buffer, patternPath(canvas, canvas.front, vertical(edge, 0.4, length - 0.4)), SEAM_LINE)
+  const columns = front.double ? [-DOUBLE_ROW_CM, DOUBLE_ROW_CM] : [1.6]
+  for (const share of front.buttonShares) {
+    for (const offset of columns) {
+      const distance = length * share
+      const [point] = patternPath(canvas, canvas.front, vertical(offset, distance, distance))
+      if (point) addButton(buffer, point, 0.9, tint(point.color, -0.4))
+    }
   }
 }
 
-/** Детали пиджака: застёжка на пуговицы, рукава без манжет. */
-const tailoredDetails: GarmentExtras = (buffer, part, mesh) => {
-  if (part.kind === 'torso') addTailoredFront(buffer, mesh)
+/** Пиджак или пальто по названию: двубортный ли и где пуговицы. */
+function tailoredFrontFor(title: string): TailoredFront {
+  const double = /двубортн|double.breasted/i.test(title)
+  // У пальто и тренча перед длиннее — пуговиц больше и они ближе к горловине.
+  const coat = /пальто|тренч|coat|trench/i.test(title)
+  const buttonShares = coat ? [0.28, 0.4, 0.52] : double ? [0.45, 0.58] : [0.45, 0.62]
+  return { double, buttonShares }
 }
 
-/** Пиджаки и жакеты в категории курток узнаются по названию товара. */
-const TAILORED_TITLE = /жакет|пиджак|блейзер|blazer/i
+/** Детали пиджака или пальто: застёжка на пуговицы, рукава без манжет. */
+function tailoredDetails(front: TailoredFront): GarmentExtras {
+  return (buffer, part, mesh) => {
+    if (part.kind === 'torso') addTailoredFront(buffer, mesh, front)
+  }
+}
+
+/** Детали футболки: короткая планка или молния поло; у остальных футболок застёжки нет. */
+function tshirtDetails(details: TitleDetails): GarmentExtras | undefined {
+  if (details.closure === 'none') return undefined
+  return (buffer, part, mesh) => {
+    if (part.kind === 'torso') addClosure(buffer, mesh, details.closure)
+  }
+}
 
 /** Детали по категории; у остальных категорий только общие швы и строчка. */
 function categoryExtras(category: Category, title: string, details: TitleDetails) {
-  if (category === 'jacket' && TAILORED_TITLE.test(title)) return tailoredDetails
+  const collar = collarKindFor(category, title)
+  // Пиджак, жакет, пальто и тренч с лацканами — борт на пуговицах.
+  if (category === 'jacket' && collar === 'lapels') return tailoredDetails(tailoredFrontFor(title))
   const byCategory: Partial<Record<Category, GarmentExtras>> = {
     jeans: addJeansDetails,
     shirt: shirtDetails(pocketSpecFor(details.pocket)),
-    hoodie: hoodieDetails(collarKindFor(category, title) === 'hood', details),
-    jacket: jacketDetails(details),
+    hoodie: hoodieDetails(collar === 'hood', details),
+    jacket: jacketDetails(details, /бомбер|bomber/i.test(title)),
+    tshirt: tshirtDetails(details),
   }
   return byCategory[category]
 }
