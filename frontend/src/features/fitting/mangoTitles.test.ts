@@ -180,11 +180,11 @@ describe('брюки', () => {
     expect(culottes).toBeLessThan(l.kneeY)
   })
 
-  it('у укороченной штанины нет «гармошки» у щиколотки', () => {
+  it('у укороченной штанины нет залома над обувью у щиколотки', () => {
     const legOf = (title: string) =>
       parts('trousers', title).find((part) => part.kind === 'leg') as GarmentPart
     const stack = (title: string) =>
-      creaseZones('trousers', legOf(title), l).some((zone) => zone.facing === 'around')
+      creaseZones('trousers', legOf(title), l).some((zone) => zone.facing === 'break')
     expect(stack('Прямые брюки')).toBe(true)
     expect(stack('Прямые укороченные брюки')).toBe(false)
   })

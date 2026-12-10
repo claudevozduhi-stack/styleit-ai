@@ -11,7 +11,7 @@ import type { GarmentPart } from './garment'
 export const CREASE_SEGMENTS = DEFAULT_LOFT.radialSegments
 
 /** С какой стороны детали собираются заломы. */
-export type CreaseFacing = 'around' | 'front' | 'back' | 'sides'
+export type CreaseFacing = 'around' | 'front' | 'back' | 'sides' | 'break'
 
 /** Зона заломов: где по высоте, с какой стороны и какой глубины (см). */
 export interface CreaseZone {
@@ -37,8 +37,8 @@ const FABRIC_CREASING: Record<FabricKind, number> = {
 
 /** Глубина заломов по зонам, см (до множителя ткани). */
 const DEPTH_CM = {
-  /** «Гармошка» у щиколотки: длинная штанина опирается на стопу. */
-  stack: 1,
+  /** Залом у щиколотки: длинная штанина опирается на верх обуви. */
+  stack: 0.8,
   /** Под коленом: ткань собирается на сгибе. */
   knee: 0.45,
   /** «Усы» спереди у верха бедра (у джинсов). */
@@ -51,8 +51,11 @@ const DEPTH_CM = {
   waist: 0.35,
 } as const
 
-/** Высота «гармошки» над щиколоткой и заломов над манжетой, см. */
-const STACK_HEIGHT_CM = 16
+/**
+ * Высота залома над щиколоткой и заломов над манжетой, см. Штанина ложится на обувь одним-
+ * двумя заломами у низа, а не «гармошкой» до середины голени.
+ */
+const STACK_HEIGHT_CM = 10
 const CUFF_HEIGHT_CM = 8
 
 /** Гауссов «холм» по высоте: 1 в center, спадает с полушириной width. */
@@ -80,6 +83,9 @@ export function facingWeight(facing: CreaseFacing, angle: number): number {
       return (1 - front) * (1 - front)
     case 'sides':
       return Math.cos(angle) ** 2
+    case 'break':
+      // Штанина ложится на подъём обуви: залом спереди и по бокам, сзади ткань висит ровнее.
+      return 0.3 + 0.7 * front
   }
 }
 
@@ -96,7 +102,7 @@ function legZones(l: Landmarks, fabric: FabricKind, legBottom: number): CreaseZo
   ]
   if (legBottom < l.ankleY + CROPPED_LEG_CM) {
     zones.unshift({
-      facing: 'around',
+      facing: 'break',
       depthCm: DEPTH_CM.stack,
       weight: rampAbove(l.ankleY, STACK_HEIGHT_CM),
       // Даже узкие джинсы собираются у щиколотки, поэтому натяжение снимает только половину.

@@ -23,6 +23,7 @@ import { pocketSpecFor, puffPockets, type PocketSpec } from './pocket'
 import { ELASTIC_CUFF, ELASTIC_WAIST, gatherAtEdge } from './elasticGathers'
 import { titleDetailsFor, type TitleDetails } from './titleDetails'
 import { liningMesh } from './lining'
+import { pinchCrotchSeam } from './crotchSeam'
 import { finishFor } from './fabricFinish'
 
 /** Белые вершины: цвет отделки манекена задаёт материал сцены (см. mannequinFinish.ts). */
@@ -186,8 +187,10 @@ export function garmentSceneData(
           : PLAIN_TORSO
   const cleared = garmentMeshes(parts, torso).map((mesh, index) => {
     const part = parts[index] as GarmentPart
+    // У брюк купол низа — гребень шагового шва, а не «мешочек» между ног.
+    const seamed = part.kind === 'torso' && part.capBottom ? pinchCrotchSeam(mesh) : mesh
     // Ткань отодвигается от тела-скана там, где он выступает между сечениями.
-    const unshaped = surface ? clearBody(mesh, part.kind, surface) : mesh
+    const unshaped = surface ? clearBody(seamed, part.kind, surface) : seamed
     // Подол висит от бёдер, а не облепляет выпуклости тела под ними.
     const fitted =
       hangY !== null && part.kind === 'torso' ? hangBelowHips(unshaped, hangY) : unshaped

@@ -23,6 +23,8 @@ import { buildBodyModel, type BodyModel } from '../avatar/sections'
 import { Hair } from './HairMeshes'
 import type { HairLook } from './useHairLook'
 import { SkinMesh } from './HumanMeshes'
+import { Shoes } from './ShoeMeshes'
+import { shoeCasters, useSceneShoes } from './sceneShoes'
 import { SKIN_TONES, type SkinTone } from './skinTone'
 import { Cyclorama, FloorShadow } from './StudioMeshes'
 import type { ColorMode } from './garment'
@@ -231,9 +233,11 @@ export default function FittingScene(props: FittingSceneProps) {
       ),
     [body, bareBody, garments, colorMode],
   )
+  // Обувь к образу: стопы манекена не босые.
+  const shoes = useSceneShoes(body, garments, measurements.gender)
   const casters = useMemo(
-    () => [...bodyData, ...garmentData.flatMap((data) => data.meshes)],
-    [bodyData, garmentData],
+    () => [...bodyData, ...garmentData.flatMap((data) => data.meshes), ...shoeCasters(shoes)],
+    [bodyData, garmentData, shoes],
   )
   // Волосы огибают надетые вещи (основные детали и воротники), а не уходят под них.
   const hairObstacles = useMemo(
@@ -282,6 +286,7 @@ export default function FittingScene(props: FittingSceneProps) {
         {bodyData.map((data, index) => (
           <SkinMesh key={`body-${index}`} data={data} look={look} />
         ))}
+        <Shoes shoes={shoes} />
         {human.data && fitted && (
           <Hair
             model={human.data}
