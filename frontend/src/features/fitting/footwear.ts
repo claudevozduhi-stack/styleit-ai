@@ -37,6 +37,12 @@ const TAILORED = /пиджак|костюм|блейзер|жакет/i
 /** Спортивные и повседневные низы, к которым лоферы не подходят. */
 const SPORTY = /спортив|джоггер|карго|трикотаж/i
 
+/**
+ * Балетки к светлому образу: тёплый серо-коричневый (тауп). Телесный цвет на светлой коже
+ * сливается со стопой, и манекен выглядит босым.
+ */
+const FLATS_TAUPE_HEX = '#6e5a4e'
+
 /** Тёмный ли образ: средняя яркость цветов вещей ниже середины. */
 export function isDarkOutfit(garments: readonly FootwearGarment[]): boolean {
   if (garments.length === 0) return false
@@ -89,7 +95,7 @@ export function footwearFor(
         upperShare: 0.42,
         soleCm: 0.8,
         shaftCm: 0,
-        upperHex: dark ? '#1f1d1c' : '#c9a58a',
+        upperHex: dark ? '#1f1d1c' : FLATS_TAUPE_HEX,
         soleHex: '#3a2f2a',
         upperRoughness: 0.4,
       }

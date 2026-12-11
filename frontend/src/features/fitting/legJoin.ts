@@ -7,13 +7,36 @@
 import { gridNormals, smoothNormalsVertically } from '../avatar/loftGrid'
 import { partRows, type MeshData } from '../avatar/loft'
 import { convexHull, radialProfile, type Point2 } from '../avatar/meshSlice'
+import type { Section } from '../avatar/sections'
 
 /** Насколько штанина у края выходит за туловищную часть, см. */
-export const JOIN_GAP_CM = 0.25
+export const JOIN_GAP_CM = 0.1
 /** Высота, на которой штанина плавно выходит к краю снизу, см. */
-const JOIN_BELOW_CM = 6
-/** Высота над краем, где штанина снова уходит под туловищную часть, см. */
-const JOIN_ABOVE_CM = 1.2
+const JOIN_BELOW_CM = 16
+/**
+ * Высота над краем, где штанина снова уходит под туловищную часть, см. Штанина ложится на
+ * низ туловищной части полого, поэтому на стыке нет ни уступа, ни поперечной линии.
+ */
+export const JOIN_ABOVE_CM = 6
+/** Насколько глубже контура туловищной части уходит верх штанины, см. */
+const SINK_CM = 1.5
+/** Шаг дополнительных сечений штанины над верхом ноги, см. */
+const EXTEND_STEP_CM = 1.5
+
+/**
+ * Сечения штанины, продолженные вверх до toY копиями верхнего сечения. Нога манекена
+ * кончается у шага, а штанине нужно зайти на низ туловищной части брюк: иначе стык
+ * виден поперечной линией, как подол шорт поверх штанин. Над краем туловищной части
+ * продолжение спрятано под ней (см. coverTorsoEdge).
+ */
+export function extendLegTop(sections: Section[], toY: number): Section[] {
+  const top = sections[sections.length - 1]
+  if (!top || top.y >= toY) return sections
+  const extra: Section[] = []
+  for (let y = top.y + EXTEND_STEP_CM; y < toY; y += EXTEND_STEP_CM) extra.push({ ...top, y })
+  extra.push({ ...top, y: toY })
+  return [...sections, ...extra]
+}
 /** Высота полосы туловищной части над краем, по которой берётся её контур, см. */
 const EDGE_BAND_CM = 1.5
 /** Направлений в контуре края. */
@@ -55,6 +78,26 @@ function torsoEdge(torso: MeshData): { edgeY: number; points: Point2[] } | null 
   return { edgeY, points }
 }
 
+/** Точки туловищной части в полосе высот y ± EDGE_BAND_CM / 2 (контур над краем). */
+function torsoPointsAt(torso: MeshData, y: number): Point2[] {
+  const layout = torso.layout
+  if (!layout) return []
+  const { columns, firstRow, lastRow } = layout
+  const points: Point2[] = []
+  for (let row = firstRow; row <= lastRow; row += 1) {
+    const rowY = torso.positions[row * columns * 3 + 1] as number
+    if (Math.abs(rowY - y) > EDGE_BAND_CM / 2) continue
+    for (let column = 0; column < columns - 1; column += 1) {
+      const vertex = row * columns + column
+      points.push([
+        torso.positions[vertex * 3] as number,
+        torso.positions[vertex * 3 + 2] as number,
+      ])
+    }
+  }
+  return points
+}
+
 /** Радиус контура radii (по SEGMENTS направлениям) в направлении angle. */
 function profileAt(radii: number[], angle: number): number {
   const position = ((((angle / (2 * Math.PI)) % 1) + 1) % 1) * SEGMENTS
@@ -85,23 +128,36 @@ export function coverTorsoEdge(leg: MeshData, torso: MeshData): MeshData {
     }
     const center: Point2 = [x / (columns - 1), z / (columns - 1)]
     const weight = joinWeight(y / (columns - 1), edge.edgeY)
-    if (weight <= 0) continue
+    if (weight <= 0 && y / (columns - 1) <= edge.edgeY) continue
     const side = Math.sign(center[0]) || 1
-    const cover = edge.points.filter((point) => point[0] * side >= 0)
+    const rowY = y / (columns - 1)
+    // Над краем штанина идёт по контуру туловищной части и полого уходит под неё.
+    const above = rowY > edge.edgeY
+    const source = above ? torsoPointsAt(torso, rowY) : edge.points
+    const cover = source.filter((point) => point[0] * side >= 0)
     if (cover.length < 3) continue
     const ring: Point2[] = []
     for (let column = 0; column < columns - 1; column += 1) {
       const vertex = row * columns + column
       ring.push([positions[vertex * 3] as number, positions[vertex * 3 + 2] as number])
     }
-    const radii = radialProfile(convexHull([...ring, ...cover]), center, SEGMENTS)
+    const radii = radialProfile(convexHull(above ? cover : [...ring, ...cover]), center, SEGMENTS)
+    const sink = above ? (1 - weight) * (JOIN_GAP_CM + SINK_CM) : 0
     for (let column = 0; column < columns; column += 1) {
       const vertex = row * columns + column
       const dx = (positions[vertex * 3] as number) - center[0]
       const dz = (positions[vertex * 3 + 2] as number) - center[1]
       const radius = Math.hypot(dx, dz)
       if (radius === 0) continue
-      const target = profileAt(radii, Math.atan2(dz, dx)) + JOIN_GAP_CM
+      const target = profileAt(radii, Math.atan2(dz, dx)) + JOIN_GAP_CM - sink
+      if (above) {
+        // Над краем — ровно по контуру (и глубже под ним), в том числе внутрь.
+        const scale = target / radius
+        positions[vertex * 3] = center[0] + dx * scale
+        positions[vertex * 3 + 2] = center[1] + dz * scale
+        changed = true
+        continue
+      }
       if (target <= radius) continue
       const scale = (radius + (target - radius) * weight) / radius
       positions[vertex * 3] = center[0] + dx * scale

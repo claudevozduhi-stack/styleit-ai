@@ -142,7 +142,9 @@ describe('куртки, пальто и пиджаки', () => {
   it('бомбер до бёдер, укороченная куртка — выше талии, обычная — ниже бёдер', () => {
     expect(garmentLengthFor('jacket', 'Шерстяной бомбер')).toBe('hip')
     const bomber = lowest('jacket', 'Шерстяной бомбер', 'torso')
-    const regular = lowest('jacket', 'Кожаная куртка на молнии', 'torso')
+    const regular = lowest('jacket', 'Пиджак прямого кроя', 'torso')
+    // Кожаная куртка тоже по бедро, а пиджак ниже.
+    expect(garmentLengthFor('jacket', 'Кожаная куртка на молнии')).toBe('hip')
     expect(bomber).toBeGreaterThan(regular + 5)
     expect(bomber).toBeLessThan(l.hipsY)
     expect(lowest('jacket', 'Укороченная куртка на молнии', 'torso')).toBeGreaterThan(l.waistY)
@@ -194,5 +196,24 @@ describe('брюки', () => {
     expect(details.elasticWaist).toBe(true)
     expect(details.drawstring).toBe(true)
     expect(titleDetailsFor('trousers', 'Прямые костюмные брюки').elasticWaist).toBe(false)
+  })
+})
+
+describe('горловина курток', () => {
+  it('пиджак и пальто с лацканами открыты V-вырезом, куртки без примет — с отложным воротником', () => {
+    expect(necklineFor('jacket', 'Прямой костюмный пиджак с карманами')?.kind).toBe('v')
+    expect(necklineFor('jacket', 'Стёганая куртка')).toBeNull()
+    expect(collarKindFor('jacket', 'Куртка из искусственной кожи с карманами')).toBe('shirt')
+    expect(collarKindFor('jacket', 'Лёгкий стёганый пуховик на кнопках')).toBe('stand')
+  })
+
+  it('у куртки с отложным воротником ткань не поднимается по шее до подбородка', () => {
+    const top = (title: string) =>
+      Math.max(
+        ...(parts('jacket', title).find((part) => part.kind === 'torso')?.rings ?? []).map(
+          (ring) => ring.y,
+        ),
+      )
+    expect(top('Куртка из искусственной кожи')).toBeLessThan(top('Стёганая куртка') - 2)
   })
 })

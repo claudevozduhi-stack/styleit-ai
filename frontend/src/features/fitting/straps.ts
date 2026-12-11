@@ -22,8 +22,8 @@ export interface StrapSpec {
 
 /** Тонкая бретель сарафана. */
 const THIN_STRAP: StrapSpec = { widthCm: 1.3, shoulderShare: 0.56 }
-/** Широкая лямка платья без рукавов. */
-const WIDE_STRAP: StrapSpec = { widthCm: 5.5, shoulderShare: 0.6 }
+/** Лямка платья без рукавов: шире бретели сарафана, но не как у комбинезона. */
+const WIDE_STRAP: StrapSpec = { widthCm: 4, shoulderShare: 0.6 }
 
 /** Отступ ленты от поверхности под ней, см. */
 const STRAP_GAP_CM = 0.35

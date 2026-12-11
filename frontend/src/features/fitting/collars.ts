@@ -48,7 +48,10 @@ function jacketCollarFor(title: string): CollarKind {
   if (/рубашечн/i.test(title)) return 'shirt'
   if (/жакет|пиджак|блейзер|blazer/i.test(title)) return 'lapels'
   // Пальто и тренч без других слов о воротнике — с отложным воротником и лацканами.
-  return /пальто|тренч|coat|trench/i.test(title) ? 'lapels' : 'stand'
+  if (/пальто|тренч|coat|trench/i.test(title)) return 'lapels'
+  // Пуховики, стёганые куртки, ветровки и бомберы застёгиваются под горло стойкой;
+  // остальные куртки (кожаные, джинсовые, рубашечного кроя) — с отложным воротником.
+  return /пухов|стёган|стеган|ветровк|анорак|бомбер|утепл|парк/i.test(title) ? 'stand' : 'shirt'
 }
 
 /** Вид детали у горловины по категории и названию товара. */

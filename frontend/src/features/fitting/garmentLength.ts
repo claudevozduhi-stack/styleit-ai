@@ -43,7 +43,10 @@ export function garmentLengthFor(category: Category, title = ''): GarmentLength 
   if (category === 'jacket') {
     if (/длинн|парк|пальто|тренч|coat|parka|trench/i.test(title)) return 'long'
     if (/укороч|кроп|crop/i.test(title)) return 'cropped'
-    return /бомбер|bomber/i.test(title) ? 'hip' : 'regular'
+    // Куртки и бомберы заканчиваются у бёдер; пиджак, жакет и пуховик — ниже, у шага.
+    return /бомбер|bomber|куртк|ветровк|косух|анорак|джинсовк|рубашк/i.test(title)
+      ? 'hip'
+      : 'regular'
   }
   if (category === 'trousers' || category === 'jeans') {
     if (/кюлот|culotte/i.test(title)) return 'midi'

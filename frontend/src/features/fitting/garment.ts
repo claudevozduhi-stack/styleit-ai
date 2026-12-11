@@ -26,6 +26,8 @@ import {
   type FabricDrape,
 } from './drape'
 import { garmentLengthFor, specWithLength } from './garmentLength'
+import { JOIN_ABOVE_CM, extendLegTop } from './legJoin'
+import { specWithRise } from './waistRise'
 import { specWithNeckline } from './neckline'
 import { sleeveLengthFor, specWithSleeves } from './sleeves'
 import { collarKindFor } from './collars'
@@ -391,7 +393,11 @@ function limbParts(
         widenLegSection(section, cutGirthAt(legCut, reference, section.y), easeCm)
       const part = make(
         'leg',
-        sliceSections(leg.sections, spec.legBottom?.(l, h) ?? l.ankleY, legTop),
+        // Штанина заходит на низ туловищной части брюк и ложится на него без уступа.
+        extendLegTop(
+          sliceSections(leg.sections, spec.legBottom?.(l, h) ?? l.ankleY, legTop),
+          l.crotchY + CROTCH_RISE * h + JOIN_ABOVE_CM,
+        ),
         legEase,
         legStrain,
         0,
@@ -535,14 +541,18 @@ export function buildGarment(
   mode: ColorMode,
   title = '',
 ): GarmentPart[] {
-  const spec = specWithSleeves(
-    specWithNeckline(
-      specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title)),
-      category,
-      title,
-      collarKindFor(category, title) === 'none',
+  const spec = specWithRise(
+    specWithSleeves(
+      specWithNeckline(
+        specWithLength(GARMENT_SPECS[category], garmentLengthFor(category, title)),
+        category,
+        title,
+        collarKindFor(category, title),
+      ),
+      sleeveLengthFor(category, title),
     ),
-    sleeveLengthFor(category, title),
+    category,
+    title,
   )
   const fabric = fabricFor(category, title)
   const drape = drapeFor(fabric)
