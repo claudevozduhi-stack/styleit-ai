@@ -102,6 +102,18 @@ describe('заломы рукавов и туловища', () => {
     expect(part('skirt', 'torso').rings.every((ring) => !ring.creases)).toBe(true)
   })
 
+  it('у низа длинной штанины залом спереди глубже, чем сзади, и не выше 10 см', () => {
+    const leg = part('trousers', 'leg')
+    const hem = ringNear(leg.rings, l.ankleY + 1)
+    const { front, back } = frontBack(hem)
+    expect(front).toBeGreaterThan(back * 1.5)
+    expect(back).toBeGreaterThan(0)
+    expect(ringNear(leg.rings, l.ankleY + 13).creases?.some((depth) => depth > 0.05) ?? false).toBe(
+      false,
+    )
+    expect(facingWeight('break', Math.PI / 2)).toBeCloseTo(1)
+  })
+
   it('кожа мнётся меньше трикотажа', () => {
     expect(facingWeight('sides', 0)).toBeCloseTo(1)
     const knit = creaseReach(ringNear(part('hoodie', 'sleeve').rings, l.elbowY))

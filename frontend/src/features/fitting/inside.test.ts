@@ -13,7 +13,7 @@ import {
   insideLight,
   shellCavity,
 } from './inside'
-import { REVERSE_PROGRAM_KEY, patchReverseSide } from './reverseShader'
+import { FOLD_GRAZING_COS, REVERSE_PROGRAM_KEY, patchReverseSide } from './reverseShader'
 
 const THICKNESS = 0.6
 
@@ -192,5 +192,16 @@ describe('шейдер изнанки', () => {
 
   it('сообщает об ошибке, если в шейдере three.js нет нужного места', () => {
     expect(() => patchReverseSide({ ...shader(), fragmentShader: '' }, REVERSE_LOOK.knit)).toThrow()
+  })
+
+  it('залом на краю силуэта рисуется лицом ткани, а не тёмной изнанкой', () => {
+    const patched = shader()
+    patchReverseSide(patched, REVERSE_LOOK.knit)
+    // Доля залома зависит от угла нормали к взгляду и снимает потемнение и подмес изнанки.
+    expect(patched.fragmentShader).toContain('foldShare')
+    expect(patched.fragmentShader).toContain(`smoothstep(0.0, ${FOLD_GRAZING_COS.toFixed(2)}`)
+    expect(patched.fragmentShader).toContain('mix(vCavity.y, vCavity.x, foldShare)')
+    expect(FOLD_GRAZING_COS).toBeGreaterThan(0)
+    expect(FOLD_GRAZING_COS).toBeLessThan(0.5)
   })
 })

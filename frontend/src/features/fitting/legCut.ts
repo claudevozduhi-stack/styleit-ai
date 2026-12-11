@@ -12,14 +12,15 @@ export type LegCut = 'skinny' | 'straight' | 'wide' | 'tapered' | 'flare' | 'bal
 /**
  * Обхват штанины по крою в долях обхвата бедра: под шагом, у колена и у низа. Прямые брюки сходят к
  * колену и дальше идут почти ровно, широкие висят от бедра отвесно, зауженные свободны у
- * колена и собраны манжетой у щиколотки. Клёш облегает бедро и колено и расходится к низу;
+ * колена и собраны манжетой у щиколотки. Даже узкие (скинни) не повторяют колено и икру,
+ * как лосины: ткань идёт от колена к щиколотке ровным узким конусом. Клёш облегает бедро и колено и расходится к низу;
  * баллоны пышные у колена (бочка) и сужаются к щиколотке.
  */
-const CUT_SHARES: Record<LegCut, { top: number; knee: number; hem: number } | null> = {
-  skinny: null,
+const CUT_SHARES: Record<LegCut, { top: number; knee: number; hem: number }> = {
+  skinny: { top: 0.84, knee: 0.64, hem: 0.48 },
   straight: { top: 0.9, knee: 0.78, hem: 0.7 },
   wide: { top: 1.08, knee: 1.05, hem: 1.05 },
-  tapered: { top: 0.95, knee: 0.74, hem: 0 },
+  tapered: { top: 0.96, knee: 0.78, hem: 0.5 },
   flare: { top: 0.88, knee: 0.7, hem: 1.12 },
   balloon: { top: 1.06, knee: 1.12, hem: 0.62 },
 }
@@ -61,7 +62,6 @@ export interface LegReference {
  */
 export function cutGirthAt(cut: LegCut, reference: LegReference, y: number): number {
   const shares = CUT_SHARES[cut]
-  if (!shares) return 0
   const { thighY, thighGirth, kneeY, ankleY } = reference
   const knee = shares.knee * thighGirth
   // Выше бедра штанину закрывает туловищная часть брюк.
@@ -72,8 +72,6 @@ export function cutGirthAt(cut: LegCut, reference: LegReference, y: number): num
     return top + (knee - top) * t
   }
   const t = Math.min(Math.max((kneeY - y) / (kneeY - ankleY), 0), 1)
-  // Зауженные брюки сходят к манжете: на последней четверти голени ограничения нет.
-  if (shares.hem === 0) return knee * Math.max(1 - t * 1.3, 0)
   return knee + (shares.hem * thighGirth - knee) * t
 }
 

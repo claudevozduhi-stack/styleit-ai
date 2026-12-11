@@ -10,7 +10,7 @@ import { outlineRadii } from '../avatar/profile'
 import type { Section } from '../avatar/sections'
 import { buildGarment } from './garment'
 import { cutGirthAt, legCutFor, widenLegSection } from './legCut'
-import { coverTorsoEdge, joinWeight } from './legJoin'
+import { JOIN_ABOVE_CM, coverTorsoEdge, extendLegTop, joinWeight } from './legJoin'
 import { garmentMeshes } from './scene'
 
 const reference = { thighY: 75, thighGirth: 56, kneeY: 48, ankleY: 8 }
@@ -27,9 +27,12 @@ describe('крой по названию', () => {
 })
 
 describe('обхват по крою', () => {
-  it('выше бедра и у облегающих ограничения нет', () => {
+  it('выше бедра ограничения нет; узкие не повторяют икру, а идут ровным конусом', () => {
     expect(cutGirthAt('straight', reference, 80)).toBe(0)
-    expect(cutGirthAt('skinny', reference, 30)).toBe(0)
+    expect(cutGirthAt('skinny', reference, 80)).toBe(0)
+    // Узкие уже прямых, но у щиколотки остаётся почти половина обхвата бедра.
+    expect(cutGirthAt('skinny', reference, 8)).toBeCloseTo(0.48 * 56, 6)
+    expect(cutGirthAt('skinny', reference, 30)).toBeLessThan(cutGirthAt('straight', reference, 30))
   })
 
   it('широкие шире прямых у колена и внизу, прямые не уже 70 % бедра', () => {
@@ -39,9 +42,10 @@ describe('обхват по крою', () => {
     expect(cutGirthAt('straight', reference, 8)).toBeCloseTo(0.7 * 56, 6)
   })
 
-  it('зауженные к манжете свободны у колена и сходят на нет у щиколотки', () => {
+  it('зауженные к манжете свободны у колена и собраны у щиколотки, но не облегают её', () => {
     expect(cutGirthAt('tapered', reference, 48)).toBeGreaterThan(40)
-    expect(cutGirthAt('tapered', reference, 8)).toBe(0)
+    expect(cutGirthAt('tapered', reference, 8)).toBeCloseTo(0.5 * 56, 6)
+    expect(cutGirthAt('tapered', reference, 8)).toBeLessThan(cutGirthAt('straight', reference, 8))
   })
 })
 
@@ -134,8 +138,20 @@ describe('брюки на теле', () => {
   })
 
   it('вес выпуска: ноль далеко под краем, единица у края, ноль над ним', () => {
-    expect(joinWeight(70, 80)).toBe(0)
+    expect(joinWeight(60, 80)).toBe(0)
     expect(joinWeight(80, 80)).toBe(1)
-    expect(joinWeight(82, 80)).toBe(0)
+    // Над краем штанина уходит под туловищную часть полого, за JOIN_ABOVE_CM.
+    expect(joinWeight(83, 80)).toBeGreaterThan(0)
+    expect(joinWeight(80 + JOIN_ABOVE_CM, 80)).toBe(0)
+  })
+})
+
+describe('штанина заходит на туловищную часть', () => {
+  it('сечения продолжаются вверх копиями верхнего до нужной высоты', () => {
+    const section = { y: 70, girth: 50, centerX: 8, centerZ: 0, a: 8, b: 8 } as never
+    const extended = extendLegTop([section], 76)
+    expect(extended.length).toBeGreaterThan(3)
+    expect(extended[extended.length - 1]?.y).toBe(76)
+    expect(extendLegTop([section], 60)).toHaveLength(1)
   })
 })

@@ -8,6 +8,7 @@ import { partRows, type MeshData } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import { columnPaths } from './quilting'
 import type { GarmentSpec } from './garment'
+import { collarKindFor, type CollarKind } from './collars'
 
 /** Форма выреза: глубина посередине переда и ширина по углу от середины. */
 export interface NecklineCut {
@@ -31,6 +32,8 @@ const NECKED: ReadonlySet<Category> = new Set(['tshirt', 'shirt', 'hoodie', 'dre
 const V_NECK: NecklineCut = { kind: 'v', depthCm: 15, halfAngle: 0.7 }
 /** Вырез кардигана: до первой пуговицы на груди. */
 const CARDIGAN_NECK: NecklineCut = { kind: 'v', depthCm: 20, halfAngle: 0.6 }
+/** Вырез пиджака и пальто между лацканами: до первой пуговицы на груди. */
+const LAPEL_NECK: NecklineCut = { kind: 'v', depthCm: 18, halfAngle: 0.55 }
 /** Открытый круглый вырез (лодочка, «круглый вырез» у платьев). */
 const SCOOP_NECK: NecklineCut = { kind: 'scoop', depthCm: 6, halfAngle: 1.05 }
 
@@ -51,14 +54,24 @@ export function specWithNeckline(
   spec: GarmentSpec,
   category: Category,
   title = '',
-  collarless = false,
+  collar: CollarKind = 'none',
 ): GarmentSpec {
-  if (!isCardigan(category, title) && !(category === 'hoodie' && collarless)) return spec
+  // Куртка с отложным воротником или лацканами открыта у шеи, как рубашка: ткань не
+  // поднимается по шее до подбородка, воротник лежит на горловине.
+  if (category === 'jacket' && (collar === 'shirt' || collar === 'lapels')) {
+    return { ...spec, torso: (l, h) => [spec.torso(l, h)[0], l.neckBaseY + JACKET_NECK_RISE * h] }
+  }
+  if (!isCardigan(category, title) && !(category === 'hoodie' && collar === 'none')) return spec
   return { ...spec, torso: (l, h) => [spec.torso(l, h)[0], l.neckBaseY] }
 }
 
+/** Горловина куртки с отложным воротником над основанием шеи (доля роста), как у рубашки. */
+const JACKET_NECK_RISE = 0.01
+
 /** Вырез по категории и названию; null — горловина фасона без изменений. */
 export function necklineFor(category: Category, title = ''): NecklineCut | null {
+  // Пиджак, жакет, пальто с лацканами открыты спереди до первой пуговицы.
+  if (category === 'jacket') return collarKindFor(category, title) === 'lapels' ? LAPEL_NECK : null
   if (!NECKED.has(category)) return null
   // Кардиган на пуговицах застёгивается ниже горловины: спереди глубокий V-вырез.
   // Кардиган с высоким воротником застёгивается до шеи — выреза нет, сверху стойка.
