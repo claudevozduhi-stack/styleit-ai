@@ -13,6 +13,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Measurements } from '../../types/body'
 import type { MeshData } from '../avatar/loft'
 import { smoothFace } from '../avatar/faceSmoothing'
+import { smoothNeck } from '../avatar/neckSmoothing'
 import { smoothModestyAreas } from '../avatar/modestySmoothing'
 import { fitHuman, type FittedHuman } from '../avatar/humanFit'
 import { humanMeshData } from '../avatar/humanMesh'
@@ -189,6 +190,7 @@ function sceneBody(measurements: Measurements, model: HumanModel | undefined): S
   }
   const fitted = fitHuman(model, measurements)
   smoothModestyAreas(model, fitted)
+  smoothNeck(model, fitted.positions)
   const face = smoothFace(model, fitted.positions)
   return {
     body: humanBodyModel(model, fitted),

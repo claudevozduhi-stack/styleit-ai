@@ -1,7 +1,7 @@
 // Анатомическое тело из открытых данных MakeHuman (CC0): разбор файла модели, морфы и поза.
 // Файл собирает скрипт tools/build_body_model.py; здесь только чистые функции без three.js.
 
-/** Описание бинарного файла модели (body-v1.json). */
+/** Описание бинарного файла модели (body-v2.json). */
 export interface HumanModelHeader {
   version: number
   deltaStepCm: number
@@ -11,7 +11,7 @@ export interface HumanModelHeader {
   /** Радиус глазного яблока как доля расстояния между центрами глаз. */
   eyeRadiusShare: number
   layout: Record<
-    'positions' | 'indices' | 'parts' | 'armWeights' | 'skinRegions',
+    'positions' | 'indices' | 'parts' | 'armWeights' | 'skinRegions' | 'poseWeights',
     { offset: number; count: number }
   >
   targets: Record<string, number>
@@ -38,6 +38,13 @@ export interface HumanModel {
    * мышцы рта и фаланг скелета MakeHuman; по ним шейдер окрашивает кожу.
    */
   skinRegions: Float32Array
+  /**
+   * Доли веса для позы, по пять на вершину (см. POSE_CHANNEL в humanPose.ts): предплечье
+   * (всё ниже локтя), кисть (ниже запястья), пальцы (без большого), большой палец и голова
+   * (с плавным переходом по позвонкам шеи).
+   * Получены из весов костей скелета MakeHuman; см. avatar/humanPose.ts.
+   */
+  poseWeights: Float32Array
   /** Радиус глазного яблока как доля расстояния между центрами глаз. */
   eyeRadiusShare: number
   joints: Map<string, number>
@@ -56,10 +63,11 @@ export const PART = {
 
 /** Разбирает файл модели. Ошибка формата — исключение, а не «пустое» тело. */
 export function parseHumanModel(header: HumanModelHeader, buffer: ArrayBuffer): HumanModel {
-  if (header.version !== 1) throw new RangeError(`Неизвестная версия модели: ${header.version}`)
-  const { positions, indices, parts, armWeights, skinRegions } = header.layout
+  if (header.version !== 2) throw new RangeError(`Неизвестная версия модели: ${header.version}`)
+  const { positions, indices, parts, armWeights, skinRegions, poseWeights } = header.layout
   const rawArm = new Uint8Array(buffer, armWeights.offset, armWeights.count)
   const rawRegions = new Uint8Array(buffer, skinRegions.offset, skinRegions.count)
+  const rawPose = new Uint8Array(buffer, poseWeights.offset, poseWeights.count)
   const targets = new Map<string, MorphTarget>()
   for (const [name, offset] of Object.entries(header.targets)) {
     targets.set(name, readTarget(buffer, offset, header.deltaStepCm))
@@ -71,6 +79,7 @@ export function parseHumanModel(header: HumanModelHeader, buffer: ArrayBuffer): 
     parts: new Uint8Array(buffer, parts.offset, parts.count).slice(),
     armWeights: Float32Array.from(rawArm, (value) => value / 255),
     skinRegions: Float32Array.from(rawRegions, (value) => value / 255),
+    poseWeights: Float32Array.from(rawPose, (value) => value / 255),
     eyeRadiusShare: header.eyeRadiusShare,
     joints: new Map(header.joints.map((name, index) => [name, header.vertexCount + index])),
     targets,

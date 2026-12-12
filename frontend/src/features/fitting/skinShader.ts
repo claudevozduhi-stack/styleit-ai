@@ -26,9 +26,9 @@ export interface SkinShaderLook {
  * Насколько свет заходит за линию светотени по каналам RGB: красный рассеивается в коже
  * глубже всего, синий почти не рассеивается.
  */
-export const SKIN_SCATTER: readonly [number, number, number] = [0.6, 0.24, 0.13]
+export const SKIN_SCATTER: readonly [number, number, number] = [0.7, 0.28, 0.14]
 /** Ширина «заворота» света (доля полусферы). */
-const SKIN_WRAP = 0.5
+const SKIN_WRAP = 0.55
 
 const VERTEX_DECLARATIONS = `attribute vec4 skinRegion;
 varying vec4 vSkinRegion;

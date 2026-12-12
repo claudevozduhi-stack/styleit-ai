@@ -103,7 +103,7 @@ function bodyRadii(
 }
 
 /** Сглаживает сдвиги по кольцу и по высоте, не уменьшая их (максимум с затухающим соседом). */
-function spreadPushes(pushes: Float32Array, rows: number, around: number): void {
+export function spreadPushes(pushes: Float32Array, rows: number, around: number): void {
   for (let pass = 0; pass < SPREAD_PASSES; pass += 1) {
     const source = pushes.slice()
     for (let row = 0; row < rows; row += 1) {
@@ -124,7 +124,7 @@ function spreadPushes(pushes: Float32Array, rows: number, around: number): void 
 }
 
 /** Центры колец решётки (среднее вершин кольца без шва). */
-function ringCenter(
+export function ringCenter(
   positions: Float32Array,
   row: number,
   columns: number,

@@ -15,6 +15,7 @@ import { quiltFor, quiltMesh } from './quilting'
 import { wearDenim } from './denimWear'
 import { cutSkirt, skirtCutFor, type SkirtCut } from './skirtCut'
 import { dressStraps, strapSpecFor } from './straps'
+import { handClouds, yieldToHands } from './handRoom'
 import { hangBelowHips } from './skirtHang'
 import { coverTorsoEdge } from './legJoin'
 import { garmentLengthFor } from './garmentLength'
@@ -176,6 +177,8 @@ export function garmentSceneData(
   const neckline = necklineFor(category, title)
   const hangY = body && hangsFromHips(category, title) ? body.landmarks.hipsY : null
   const pockets = pocketSpecFor(details.pocket)
+  // Кисти тела (не рукава прежних слоёв): у них ткань вминается.
+  const hands = body?.surface ? handClouds(body.surface, body.heightCm) : []
   // Карманам и сборкам на поясе нужна частая сетка туловища по окружности.
   const torso =
     pockets?.edge === 'bottom'
@@ -196,7 +199,12 @@ export function garmentSceneData(
       hangY !== null && part.kind === 'torso' ? hangBelowHips(unshaped, hangY) : unshaped
     // Стёжка, крой юбки, карманы и сборки только наружу: ткань не уходит в тело.
     const quilted = quilt ? quiltMesh(fitted, quilt) : fitted
-    return shapePart(quilted, part, { cut, pockets, details, body, neckline })
+    const shaped = shapePart(quilted, part, { cut, pockets, details, body, neckline })
+    // Кисть касается бедра: широкая ткань у неё вминается, пальцы не уходят в ткань. Вмятина
+    // не глубже нижних слоёв: после неё ткань снова отодвигается от тела и надетых вещей.
+    if (part.kind === 'sleeve') return shaped
+    const dented = yieldToHands(shaped, hands)
+    return surface && dented !== shaped ? clearBody(dented, part.kind, surface) : dented
   })
   // Край туловищной части брюк уходит под верх штанин: без уступа на бёдрах.
   const torsoMesh = cleared[parts.findIndex((part) => part.kind === 'torso')]
