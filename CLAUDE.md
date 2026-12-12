@@ -178,7 +178,7 @@ npm run licenses                             # запрещённые лицен
 
 ## Переменные окружения
 
-`CATALOG_DB_PATH`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `FREE_CAPSULES_PER_DAY`, `RATE_LIMIT` (бэкенд); `VITE_API_URL` (фронтенд).
+`CATALOG_DB_PATH`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `FREE_CAPSULES_PER_DAY`, `FREE_LOOK_AI_PER_DAY`, `RATE_LIMIT` (бэкенд); `VITE_API_URL` (фронтенд).
 
 ## Определение готовности задачи
 
