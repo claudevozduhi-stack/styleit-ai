@@ -8,7 +8,13 @@ import { ColorTypePanel } from '../components/ColorTypePanel'
 import { EmptyState, PageHeader } from '../components/PageHeader'
 import { OCCASION_LABELS, STYLE_LABELS } from '../features/capsule/labels'
 import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
-import { getClientId, loadColorType, loadMeasurements, saveCapsule } from '../storage/localStore'
+import {
+  getClientId,
+  loadColorType,
+  loadMeasurements,
+  saveCapsule,
+  saveCapsuleParams,
+} from '../storage/localStore'
 import type { Occasion } from '../types/analysis'
 import type { Style } from '../types/catalog'
 
@@ -39,6 +45,7 @@ export function StylePage() {
       ),
     onSuccess: (capsule) => {
       saveCapsule(capsule)
+      saveCapsuleParams({ style, occasion })
       navigate('/capsule')
     },
   })

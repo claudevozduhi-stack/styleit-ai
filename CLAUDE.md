@@ -51,12 +51,14 @@ styleit-ai/
 │   │   ├── core/              # config.py (настройки из env), security.py (заголовки, CORS, лимиты), db.py
 │   │   ├── models/            # SQLAlchemy-модели (таблицы)
 │   │   ├── schemas/           # Pydantic-схемы запросов и ответов
-│   │   ├── api/               # роутеры: catalog, analysis, size, stylist, health
+│   │   ├── api/               # роутеры: catalog, analysis, size, stylist, look_ai, health
 │   │   ├── services/          # бизнес-логика
 │   │   │   ├── body_analysis.py   # тип фигуры по меркам
 │   │   │   ├── color_analysis.py  # цветотип по HEX-цветам
 │   │   │   ├── size_engine.py     # подбор размера и посадка по зонам
 │   │   │   ├── stylist.py         # кандидаты → Claude → валидация капсулы
+│   │   │   ├── replacement.py     # умная замена вещи образа (кандидаты слота → Claude → проверка)
+│   │   │   ├── look_review.py     # ИИ-разбор образа (посадка кодом + пояснения Claude)
 │   │   │   ├── estimate.py        # смета
 │   │   │   ├── limits.py          # Freemium-лимиты по анонимному ID
 │   │   │   └── metrics.py         # обезличенная статистика ИИ-запросов
@@ -178,7 +180,7 @@ npm run licenses                             # запрещённые лицен
 
 ## Переменные окружения
 
-`CATALOG_DB_PATH`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `FREE_CAPSULES_PER_DAY`, `RATE_LIMIT` (бэкенд); `VITE_API_URL` (фронтенд).
+`CATALOG_DB_PATH`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `FREE_CAPSULES_PER_DAY`, `FREE_LOOK_AI_PER_DAY`, `RATE_LIMIT` (бэкенд); `VITE_API_URL` (фронтенд).
 
 ## Определение готовности задачи
 

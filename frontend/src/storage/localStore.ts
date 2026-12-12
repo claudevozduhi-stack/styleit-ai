@@ -7,7 +7,9 @@ import {
   type FittingLocation,
 } from '../features/fitting/locations'
 import { isHairStyleId, type HairStyleId } from '../features/avatar/hairStyles'
-import type { Capsule, ColorAnalysis } from '../types/analysis'
+import type { Capsule, ColorAnalysis, Occasion } from '../types/analysis'
+import type { Style } from '../types/catalog'
+import type { CapsuleParams } from '../types/lookAi'
 import { MEASUREMENT_LIMITS, type Measurements } from '../types/body'
 
 /** Префикс ключей, чтобы «Удалить мои данные» стирало всё наше и ничего чужого. */
@@ -15,6 +17,7 @@ const PREFIX = 'styleit:'
 const MEASUREMENTS_KEY = `${PREFIX}measurements`
 const COLOR_TYPE_KEY = `${PREFIX}color-type`
 const CAPSULE_KEY = `${PREFIX}capsule`
+const CAPSULE_PARAMS_KEY = `${PREFIX}capsule-params`
 const CLIENT_ID_KEY = `${PREFIX}client-id`
 const SKIN_TONE_KEY = `${PREFIX}skin-tone`
 const FITTING_LOCATION_KEY = `${PREFIX}fitting-location`
@@ -116,6 +119,23 @@ export function loadCapsule(): Capsule | null {
 
 export function saveCapsule(capsule: Capsule): boolean {
   return writeRaw(CAPSULE_KEY, JSON.stringify(capsule))
+}
+
+const STYLES: readonly Style[] = ['casual', 'office', 'sport', 'evening', 'street']
+const OCCASIONS: readonly Occasion[] = ['everyday', 'work', 'study', 'date', 'party', 'travel']
+
+function isCapsuleParams(value: unknown): value is CapsuleParams {
+  const v = value as Partial<CapsuleParams> | null
+  return STYLES.includes(v?.style as Style) && OCCASIONS.includes(v?.occasion as Occasion)
+}
+
+/** Стиль и повод последней капсулы — для ИИ-замены и разбора образа. */
+export function loadCapsuleParams(): CapsuleParams | null {
+  return readJson(CAPSULE_PARAMS_KEY, isCapsuleParams)
+}
+
+export function saveCapsuleParams(params: CapsuleParams): boolean {
+  return writeRaw(CAPSULE_PARAMS_KEY, JSON.stringify(params))
 }
 
 /** Выбранный тон кожи 3D-человека; если его нет или он повреждён — тон по умолчанию. */

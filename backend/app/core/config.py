@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Сколько бесплатных генераций капсулы в сутки на один анонимный ID.
     free_capsules_per_day: int = Field(default=5, ge=1)
 
+    # Сколько бесплатных ИИ-замен и ИИ-разборов образа в сутки на один анонимный ID (вместе).
+    free_look_ai_per_day: int = Field(default=20, ge=1)
+
     # Общий лимит частоты запросов к API в формате slowapi, например "30/minute".
     rate_limit: str = Field(default="30/minute")
 

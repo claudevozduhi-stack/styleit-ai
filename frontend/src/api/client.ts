@@ -9,6 +9,7 @@ import type {
 } from '../types/analysis'
 import type { Measurements } from '../types/body'
 import type { CatalogPage, CatalogQuery } from '../types/catalog'
+import type { LookReview, ReplaceRequest, ReplaceResponse, ReviewRequest } from '../types/lookAi'
 
 /** Ошибка ответа API с HTTP-статусом и понятным текстом для пользователя. */
 export class ApiError extends Error {
@@ -102,4 +103,8 @@ export const api = {
     ),
   capsule: (body: CapsuleRequest, clientId: string) =>
     request<Capsule>('/stylist/capsule', post(body, { 'X-Client-Id': clientId })),
+  replaceItem: (body: ReplaceRequest, clientId: string) =>
+    request<ReplaceResponse>('/looks/replace', post(body, { 'X-Client-Id': clientId })),
+  reviewLook: (body: ReviewRequest, clientId: string) =>
+    request<LookReview>('/looks/review', post(body, { 'X-Client-Id': clientId })),
 }
