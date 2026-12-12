@@ -1,8 +1,8 @@
-// Загрузка файлов модели тела (public/models/body-v1.*) — только на странице примерки.
+// Загрузка файлов модели тела (public/models/body-v2.*) — только на странице примерки.
 import { parseHumanModel, type HumanModel, type HumanModelHeader } from './humanModel'
 
 /** Базовый адрес файлов модели относительно корня сайта. */
-const MODEL_PATH = `${import.meta.env.BASE_URL}models/body-v1`
+const MODEL_PATH = `${import.meta.env.BASE_URL}models/body-v2`
 
 /** Загружает описание и данные модели и разбирает их; при сетевой ошибке — исключение. */
 export async function loadHumanModel(fetcher: typeof fetch = fetch): Promise<HumanModel> {

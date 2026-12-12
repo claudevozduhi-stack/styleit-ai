@@ -4,8 +4,8 @@ import {
   type HumanModel,
   type HumanModelHeader,
 } from '../features/avatar/humanModel'
-import header from '../../public/models/body-v1.json'
-import binaryUrl from '../../public/models/body-v1.bin?inline'
+import header from '../../public/models/body-v2.json'
+import binaryUrl from '../../public/models/body-v2.bin?inline'
 
 /** Декодирует data:-адрес base64 в байты. */
 function decodeDataUrl(url: string): ArrayBuffer {

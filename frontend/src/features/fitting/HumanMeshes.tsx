@@ -15,8 +15,9 @@ function linearRgb(hex: string): [number, number, number] {
 }
 
 /**
- * Кожа: матовая, без лака, с лёгким бархатистым ореолом по краю силуэта (sheen) — так
- * выглядит пушок и тонкий жир на коже. Рассеяние, тон и бельё — в шейдере.
+ * Кожа: матовая, как у дорогого манекена, без лака: блик слабый и широкий, по краю силуэта
+ * мягкий бархатистый ореол (sheen) — так выглядит пушок и тонкий жир на коже. Рассеяние,
+ * тон и бельё — в шейдере.
  */
 export function SkinMesh({ data, look }: { data: MeshData; look: SkinLook }) {
   const geometry = useGeometry(data)
@@ -31,11 +32,11 @@ export function SkinMesh({ data, look }: { data: MeshData; look: SkinLook }) {
         customProgramCacheKey={() => SKIN_PROGRAM_KEY}
         vertexColors
         color={look.skin}
-        roughness={0.62}
+        roughness={0.58}
         metalness={0}
-        specularIntensity={0.45}
-        sheen={0.35}
-        sheenRoughness={0.6}
+        specularIntensity={0.35}
+        sheen={0.5}
+        sheenRoughness={0.5}
         sheenColor="#ffe4d6"
         envMapIntensity={0.7}
       />

@@ -20,18 +20,15 @@ export const TEXTURE_UNIT_CM = 10
 
 /** Насколько светлеет натянутая ткань при натяжении 1 (нить растянута, просвечивает основа). */
 const STRAIN_LIGHTEN = 0.18
-/** Яркость поперечных складок натяжения и их шаг по высоте, см. */
-const STRAIN_LINES = 0.07
-const STRAIN_LINE_STEP_CM = 2.2
 
 /**
- * Цвет натянутой ткани на высоте y: светлее и с поперечными полосами — так видны
- * складки натяжения, которые расходятся от тесной зоны.
+ * Цвет натянутой ткани: светлее ровно, без нарисованных поперечных полос — настоящие
+ * складки натяжения идут от тесного места наискось, а полосы по высоте читались как
+ * «полосатая» ткань.
  */
-export function strainedColor(color: LoftRing['color'], strain: number, y: number): number[] {
+export function strainedColor(color: LoftRing['color'], strain: number): number[] {
   if (strain <= 0) return [...color]
-  const lines = 0.5 + 0.5 * Math.sin((2 * Math.PI * y) / STRAIN_LINE_STEP_CM)
-  const lift = strain * (STRAIN_LIGHTEN + STRAIN_LINES * (lines - 0.5))
+  const lift = strain * STRAIN_LIGHTEN
   return color.map((channel) => Math.min(channel + (1 - channel) * lift, 1))
 }
 
@@ -278,7 +275,7 @@ export function buildGrid(
   rings.forEach((ring, index) => {
     const { outline, depths } = creased[index] as CreasedOutline
     const around = arcLengthU(outline, tilesAround)
-    const strained = strainedColor(ring.color, ring.strain ?? 0, ring.y)
+    const strained = strainedColor(ring.color, ring.strain ?? 0)
     for (let k = 0; k <= segments; k += 1) {
       const column = k % segments
       const [x, z] = outline[column] as [number, number]

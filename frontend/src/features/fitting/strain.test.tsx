@@ -63,12 +63,12 @@ describe('натяжение ткани', () => {
 
   it('натянутая ткань светлее, но не ярче белого', () => {
     const color = [0.2, 0.3, 0.4] as const
-    const strained = strainedColor(color, 1, 10)
+    const strained = strainedColor(color, 1)
     strained.forEach((channel, index) => {
       expect(channel).toBeGreaterThan(color[index] as number)
       expect(channel).toBeLessThanOrEqual(1)
     })
-    expect(strainedColor(color, 0, 10)).toEqual([...color])
+    expect(strainedColor(color, 0)).toEqual([...color])
   })
 })
 

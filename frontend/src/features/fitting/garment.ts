@@ -12,6 +12,7 @@ import {
   type Section,
 } from '../avatar/sections'
 import { FIT_HEX, hexToRgb } from './colors'
+import { recenterSection } from './recenter'
 import { strainAt, zoneStrains, type ZoneStrain } from './strain'
 import { blendUnder, encloseRing, ringPoints } from './enclose'
 import { addCreases } from './wrinkles'
@@ -269,7 +270,9 @@ function hemRings(
   const hem = { ...spec.hem, flare: spec.hem.flare * flareScaleFor(drape) }
   const { hipsY } = body.landmarks
   const hipsEase = easeAt(eases, hipsY, spec.baseEaseCm)
-  const hips = sectionAt(body.parts.torso.sections, hipsY)
+  // Бёдра — по тому же отвесу от центра груди, что и туловище (см. garmentTorsoSections):
+  // верх клёша продолжает контур туловища без уступа.
+  const hips = alignedTorsoSection(body, sectionAt(body.parts.torso.sections, hipsY))
   const dressedHips = dress(hips, hipsEase)
   const hipsGirth = dressedHips.girth
   const hemY = hem.y(body.landmarks, body.heightCm)
@@ -313,6 +316,31 @@ const SLEEVE_HEAD_DOME = 0.35
 /** Где мерить обхват бедра для кроя штанины: на столько см ниже шага. */
 const THIGH_BELOW_CROTCH_CM = 3
 
+/**
+ * Насколько быстро рукав может сужаться вниз от плеча, см контура на см высоты: ткань
+ * свисает с дельтовидной мышцы и бицепса, а не повторяет их рельеф.
+ */
+const SLEEVE_DRAPE_SLOPE = 0.3
+
+/** Рукав сверху вниз сужается не круче SLEEVE_DRAPE_SLOPE (только сечения со скана). */
+export function hangSleeve(sections: Section[]): Section[] {
+  const result = [...sections]
+  for (let index = result.length - 2; index >= 0; index -= 1) {
+    const section = result[index] as Section
+    const aboveRadii = (result[index + 1] as Section).radii
+    if (!section.radii || !aboveRadii || aboveRadii.length !== section.radii.length) continue
+    const drop = SLEEVE_DRAPE_SLOPE * ((result[index + 1] as Section).y - section.y)
+    const radii = section.radii.map((radius, k) =>
+      Math.max(radius, (aboveRadii[k] as number) - drop),
+    )
+    // Обхват растёт вместе с контуром: запас и натяжение считаются от нового сечения.
+    const grown = radii.reduce((sum, radius) => sum + radius, 0) / radii.length
+    const own = section.radii.reduce((sum, radius) => sum + radius, 0) / radii.length
+    result[index] = { ...section, radii, girth: section.girth * (grown / own) }
+  }
+  return result
+}
+
 /** Рукава или штанины: запас фасона плюс доля запаса соседней зоны туловища. */
 function limbParts(
   body: BodyModel,
@@ -355,7 +383,8 @@ function limbParts(
     for (const arm of [body.parts.leftArm, body.parts.rightArm]) {
       // Рукав доходит до верха руки и закрывается окатом поверх плеча.
       const top = arm.sections[arm.sections.length - 1]?.y ?? l.shoulderY
-      const sections = sliceSections(arm.sections, bottom, top)
+      // Рукав свисает с плеча и не облегает мышцы руки (см. hangSleeve).
+      const sections = hangSleeve(sliceSections(arm.sections, bottom, top))
       // Тесная грудь тянет и рукав, но слабее.
       const sleeveStrain = strainAt(strains, l.chestY) * 0.5
       parts.push(
@@ -412,9 +441,19 @@ function limbParts(
 
 /**
  * Насколько быстро ткань может прижиматься к телу ниже груди, см контура на см высоты:
- * ткань не облегает впадину под грудью, а свисает с неё и плавно подходит к талии.
+ * ткань не облегает впадину под грудью, а свисает с неё и плавно подходит к талии. Это
+ * значение — для самой мягкой ткани; жёсткая (кожа, деним) и свободная вещь висят почти
+ * отвесно, без тёмной полосы на талии, где ткань уходила внутрь.
  */
 const DRAPE_SLOPE = 0.5
+/** Какую долю наклона снимают жёсткость ткани (при жёсткости 1) и свобода вещи. */
+const DRAPE_STIFF_SHARE = 0.65
+const DRAPE_LOOSE_SHARE = 0.4
+
+/** Наклон, с которым ткань подходит к телу ниже груди, для ткани drape и свободы hang. */
+export function drapeSlope(drape: FabricDrape, hang: number): number {
+  return DRAPE_SLOPE * (1 - DRAPE_STIFF_SHARE * drape.stiffness) * (1 - DRAPE_LOOSE_SHARE * hang)
+}
 
 /**
  * Ниже груди контур сужается не круче DRAPE_SLOPE (только у сечений со скана).
@@ -431,7 +470,7 @@ function drapeBelowChest(
     const section = result[index] as Section
     const above = result[index + 1] as Section
     if (above.y > chestY + 0.5 || !section.radii || !above.radii) continue
-    const drop = DRAPE_SLOPE * (above.y - section.y)
+    const drop = drapeSlope(drape, hang) * (above.y - section.y)
     const aboveRadii = above.radii
     const slopes = backHangSlopes(section.radii.length, drape, hang)
     result[index] = {
@@ -442,6 +481,16 @@ function drapeBelowChest(
     }
   }
   return result
+}
+
+/**
+ * Сечение туловища ниже груди с радиусами от центра груди: ткань висит по одному отвесу и
+ * не заходит во впадину талии спереди, куда уходит центр сечения из-за прогиба поясницы.
+ */
+function alignedTorsoSection(body: BodyModel, section: Section): Section {
+  const chest = sectionAt(body.parts.torso.sections, body.landmarks.chestY)
+  if (section.y >= chest.y) return section
+  return recenterSection(section, chest.centerX, chest.centerZ ?? 0)
 }
 
 /**
@@ -472,10 +521,12 @@ function garmentTorsoSections(
         }
       : section
   })
-  const smooth = smoothRadii(drapeBelowChest(hanging, body.landmarks.chestY, drape, hang))
+  // Ниже груди контуры меряются от центра груди (alignedTorsoSection).
+  const aligned = hanging.map((section) => alignedTorsoSection(body, section))
+  const smooth = smoothRadii(drapeBelowChest(aligned, body.landmarks.chestY, drape, hang))
   // Сглаживание не должно срезать выпуклости тела: контур не уже исходного сечения.
   return smooth.map((section, index) => {
-    const original = hanging[index]?.radii
+    const original = aligned[index]?.radii
     if (!section.radii || !original) return section
     return {
       ...section,

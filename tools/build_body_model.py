@@ -4,8 +4,8 @@
 базовую сетку тела, морф-цели и веса костей. Код MakeHuman (AGPL) не используется.
 На выходе — компактный бинарный файл и JSON-описание для фронтенда:
 
-    frontend/public/models/body-v1.bin
-    frontend/public/models/body-v1.json
+    frontend/public/models/body-v2.bin
+    frontend/public/models/body-v2.json
 
 Что попадает в файл:
 - вершины и треугольники группы «body» (без глаз, зубов, ресниц и вспомогательной геометрии);
@@ -17,6 +17,9 @@
 - номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей;
 - области кожи для шейдера (губы, кончики пальцев) — по весам мышцы рта и фаланг скелета
   MakeHuman: так губы окрашиваются без текстур;
+- доли веса для позы (предплечье, кисть, пальцы, большой палец, голова) — по весам костей скелета MakeHuman:
+  по ним фронтенд сгибает локти, разворачивает кисти ладонью к бедру, мягко сгибает пальцы
+  и чуть опускает подбородок, как при линейном скиннинге;
 - центры глаз и точки взгляда (joint-l-eye, joint-l-eye-target) и радиус глазного яблока:
   по ним фронтенд ставит собственные глаза, геометрия глаз MakeHuman не нужна.
 
@@ -42,7 +45,9 @@ DATA_URL = (
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "frontend" / "public" / "models"
 CACHE_DIR = ROOT / "tools" / ".cache"
-MODEL_NAME = "body-v1"
+MODEL_NAME = "body-v2"
+# Версия формата: 2 — добавлены доли веса для позы (poseWeights).
+FORMAT_VERSION = 2
 
 # Базовая сетка MakeHuman задана в дециметрах; фронтенд работает в сантиметрах.
 UNIT_TO_CM = 10.0
@@ -117,6 +122,17 @@ JOINTS = (
 # фаланги. Брови рисует шейдер по центрам глаз (frontend/src/features/fitting/skinShader.ts).
 LIP_BONES = ("oris",)
 FINGERTIP_BONES = ("finger1-3", "finger2-3", "finger3-3", "finger4-3", "finger5-3")
+
+# Доли веса для позы. Предплечье — всё ниже локтя, кисть — всё ниже запястья, пальцы —
+# фаланги без большого пальца (он не сгибается вместе с остальными); по большому пальцу
+# фронтенд находит, куда смотрит ладонь.
+FOREARM_BONES = ("lowerarm", "wrist", "metacarpal", "finger")
+HAND_BONES = ("wrist", "metacarpal", "finger")
+FINGER_BONES = ("finger2", "finger3", "finger4", "finger5")
+THUMB_BONES = ("finger1",)
+# Шея наклоняется вместе с головой плавно: нижний позвонок шеи на треть, средний на две
+# трети, верхний целиком; кости лица и головы — целиком.
+NECK_SHARES = {"neck01": 1 / 3, "neck02": 2 / 3, "neck03": 1.0}
 
 Vec = tuple[float, float, float]
 
@@ -262,6 +278,32 @@ def skin_regions(
     return [(lips[index], tips[index]) for index in body_vertices]
 
 
+def head_share(weights: dict[str, list[list[float]]], count: int) -> list[float]:
+    """Доля веса головы у каждой вершины: кости головы и лица плюс доли позвонков шеи."""
+    totals = [0.0] * count
+    for bone, bone_weights in weights.items():
+        share = NECK_SHARES.get(bone, 1.0 if part_of_bone(bone) == "head" else 0.0)
+        if share == 0.0:
+            continue
+        for index, weight in bone_weights:
+            if int(index) < count:
+                totals[int(index)] += weight * share
+    return [min(total, 1.0) for total in totals]
+
+
+def pose_weights(
+    weights: dict[str, list[list[float]]], body_vertices: list[int]
+) -> list[tuple[float, float, float, float, float]]:
+    """Доли веса предплечья, кисти, пальцев, большого пальца и головы у вершин тела, 0..1."""
+    count = max(body_vertices) + 1
+    forearm = bone_share(weights, FOREARM_BONES, count)
+    hand = bone_share(weights, HAND_BONES, count)
+    fingers = bone_share(weights, FINGER_BONES, count)
+    thumb = bone_share(weights, THUMB_BONES, count)
+    head = head_share(weights, count)
+    return [(forearm[i], hand[i], fingers[i], thumb[i], head[i]) for i in body_vertices]
+
+
 def eye_radius_share(vertices: list[Vec], faces: dict[str, list[list[int]]]) -> float:
     """
     Радиус глазного яблока как доля расстояния между центрами глаз. Радиус берётся по
@@ -378,6 +420,7 @@ def main() -> int:
     body_parts = [parts[index] for index in body_vertices]
     body_arm_share = [arm_share[index] for index in body_vertices]
     regions = skin_regions(weights, body_vertices)
+    pose = pose_weights(weights, body_vertices)
     targets = build_targets()
 
     count = len(body_vertices)
@@ -415,12 +458,16 @@ def main() -> int:
     blob += bytes(round(share * 255) for region in regions for share in region)
     blob += b"\0" * (-len(blob) % 4)
     layout["skinRegions"] = {"offset": offset, "count": count * 2}
+    offset = len(blob)
+    blob += bytes(round(share * 255) for shares in pose for share in shares)
+    blob += b"\0" * (-len(blob) % 4)
+    layout["poseWeights"] = {"offset": offset, "count": count * 5}
     target_layout: dict[str, int] = {}
     for name, target in targets.items():
         target_layout[name] = len(blob)
         blob += pack_target(target, remap, joints, count)
     header = {
-        "version": 1,
+        "version": FORMAT_VERSION,
         "source": {
             "project": "MakeHuman (makehumancommunity.org)",
             "commit": MAKEHUMAN_COMMIT,

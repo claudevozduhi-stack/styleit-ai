@@ -15,6 +15,6 @@ describe('загрузка модели тела', () => {
       return Promise.resolve(new Response('', { status: 500 }))
     }) as typeof fetch
     await expect(loadHumanModel(recording)).rejects.toThrow()
-    expect(requested).toEqual(['/models/body-v1.json', '/models/body-v1.bin'])
+    expect(requested).toEqual(['/models/body-v2.json', '/models/body-v2.bin'])
   })
 })

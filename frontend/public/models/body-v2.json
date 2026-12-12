@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "source": {
     "project": "MakeHuman (makehumancommunity.org)",
     "commit": "a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
@@ -66,20 +66,24 @@
     "skinRegions": {
       "offset": 348180,
       "count": 26760
+    },
+    "poseWeights": {
+      "offset": 374940,
+      "count": 66900
     }
   },
   "targets": {
-    "female": 374940,
-    "female-weight-min": 482192,
-    "female-weight-max": 514428,
-    "male": 541072,
-    "male-weight-min": 648324,
-    "male-weight-max": 677248,
-    "bust-decr": 706788,
-    "bust-incr": 715872,
-    "waist-decr": 724860,
-    "waist-incr": 731344,
-    "hips-decr": 737828,
-    "hips-incr": 743296
+    "female": 441840,
+    "female-weight-min": 549092,
+    "female-weight-max": 581328,
+    "male": 607972,
+    "male-weight-min": 715224,
+    "male-weight-max": 744148,
+    "bust-decr": 773688,
+    "bust-incr": 782772,
+    "waist-decr": 791760,
+    "waist-incr": 798244,
+    "hips-decr": 804728,
+    "hips-incr": 810196
   }
 }

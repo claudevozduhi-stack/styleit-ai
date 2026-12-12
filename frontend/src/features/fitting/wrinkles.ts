@@ -44,7 +44,7 @@ const DEPTH_CM = {
   /** «Усы» спереди у верха бедра (у джинсов). */
   whiskers: 0.3,
   /** На сгибе локтя длинного рукава. */
-  elbow: 0.55,
+  elbow: 0.3,
   /** У манжеты: рукав длиннее руки и собирается над запястьем. */
   cuff: 0.45,
   /** На боках у талии свободного верха. */
@@ -125,7 +125,7 @@ function sleeveZones(l: Landmarks, sleeveBottom: number): CreaseZone[] {
   // Рукав заканчивается выше локтя (футболка) — сгиба под ним нет.
   if (sleeveBottom > l.elbowY - 4) return []
   return [
-    { facing: 'front', depthCm: DEPTH_CM.elbow, weight: bump(l.elbowY, 4), strainRelief: 1 },
+    { facing: 'front', depthCm: DEPTH_CM.elbow, weight: bump(l.elbowY, 3), strainRelief: 1 },
     {
       facing: 'around',
       depthCm: DEPTH_CM.cuff,
