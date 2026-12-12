@@ -217,3 +217,20 @@ describe('горловина курток', () => {
     expect(top('Куртка из искусственной кожи')).toBeLessThan(top('Стёганая куртка') - 2)
   })
 })
+
+describe('воротник рубашки', () => {
+  it('рубашка с отложным воротником расстёгнута сверху, со стойкой и поло — нет', () => {
+    expect(necklineFor('shirt', 'Приталенная хлопковая рубашка')?.kind).toBe('v')
+    expect(necklineFor('shirt', 'Рубашка с воротником-стойкой')).toBeNull()
+    expect(necklineFor('tshirt', 'Хлопковое поло regular fit')).toBeNull()
+  })
+
+  it('горловина рубашки почти у основания шеи, а не высоко по шее', () => {
+    const top = Math.max(
+      ...(parts('shirt', 'Рубашка').find((part) => part.kind === 'torso')?.rings ?? []).map(
+        (ring) => ring.y,
+      ),
+    )
+    expect(top - l.neckBaseY).toBeLessThan(1)
+  })
+})
