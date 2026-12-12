@@ -32,6 +32,8 @@ const NECKED: ReadonlySet<Category> = new Set(['tshirt', 'shirt', 'hoodie', 'dre
 const V_NECK: NecklineCut = { kind: 'v', depthCm: 15, halfAngle: 0.7 }
 /** Вырез кардигана: до первой пуговицы на груди. */
 const CARDIGAN_NECK: NecklineCut = { kind: 'v', depthCm: 20, halfAngle: 0.6 }
+/** Расстёгнутая верхняя пуговица рубашки: неглубокий узкий вырез под воротником. */
+const OPEN_COLLAR_NECK: NecklineCut = { kind: 'v', depthCm: 7, halfAngle: 0.4 }
 /** Вырез пиджака и пальто между лацканами: до первой пуговицы на груди. */
 const LAPEL_NECK: NecklineCut = { kind: 'v', depthCm: 18, halfAngle: 0.55 }
 /** Открытый круглый вырез (лодочка, «круглый вырез» у платьев). */
@@ -77,6 +79,8 @@ export function necklineFor(category: Category, title = ''): NecklineCut | null 
   // Кардиган с высоким воротником застёгивается до шеи — выреза нет, сверху стойка.
   if (isCardigan(category, title)) return HIGH_COLLAR_TITLE.test(title) ? null : CARDIGAN_NECK
   if (/v-образн|v-вырез|v-neck|клиновидн/i.test(title)) return V_NECK
+  // Рубашка с отложным воротником носится с расстёгнутой верхней пуговицей.
+  if (category === 'shirt' && collarKindFor(category, title) === 'shirt') return OPEN_COLLAR_NECK
   if (/глубок\S* вырез|scoop|вырез-лодочк|лодочк/i.test(title)) return SCOOP_NECK
   return null
 }

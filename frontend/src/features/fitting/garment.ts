@@ -95,7 +95,8 @@ const GARMENT_SPECS: Record<Category, GarmentSpec> = {
   },
   shirt: {
     baseEaseCm: 6,
-    torso: (l, h) => [l.crotchY + 0.01 * h, l.neckBaseY + 0.01 * h],
+    // Горловина рубашки у основания шеи: выше по шее поднимается только стойка воротника.
+    torso: (l, h) => [l.crotchY + 0.01 * h, l.neckBaseY + 0.004 * h],
     sleeveBottom: LONG_SLEEVE,
     legs: false,
   },

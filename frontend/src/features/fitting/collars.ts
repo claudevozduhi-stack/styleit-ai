@@ -158,10 +158,29 @@ interface TurnDownCollar {
   /** Удлинение уголков спереди, см. */
   pointCm: number
   frontGap: number
+  /** Насколько отлёт отходит от шеи на каждый сантиметр своей длины, см. */
+  spread: number
 }
 
-const SHIRT_COLLAR: TurnDownCollar = { standCm: 3, leafCm: 4.2, pointCm: 2.8, frontGap: 0.1 }
-const BLAZER_COLLAR: TurnDownCollar = { standCm: 2.5, leafCm: 5, pointCm: 1, frontGap: 0.55 }
+/**
+ * Воротник рубашки: невысокая стойка и отлёт, прилегающий к плечам. Верхняя пуговица
+ * расстёгнута, поэтому спереди между уголками зазор. Высокая стойка с широко
+ * отходящим отлётом окружала шею сзади и сбоку, как капюшон.
+ */
+const SHIRT_COLLAR: TurnDownCollar = {
+  standCm: 2.4,
+  leafCm: 3.6,
+  pointCm: 2.6,
+  frontGap: 0.3,
+  spread: 0.28,
+}
+const BLAZER_COLLAR: TurnDownCollar = {
+  standCm: 2.5,
+  leafCm: 5,
+  pointCm: 1,
+  frontGap: 0.55,
+  spread: 0.45,
+}
 const COLLAR_ROWS = 6
 
 /** Профиль отложного воротника: вверх по стойке, сгиб и вниз отлётом поверх стойки. */
@@ -177,7 +196,7 @@ function turnDownProfile(rings: SurfaceRing[], angle: number, collar: TurnDownCo
   const turned = Array.from({ length: COLLAR_ROWS }, (_, index) => {
     const share = (index + 1) / COLLAR_ROWS
     const up = collar.standCm - leaf * share * 0.93
-    const free = neckOffset(rings, angle, 0.7 + leaf * share * 0.45, up)
+    const free = neckOffset(rings, angle, 0.7 + leaf * share * collar.spread, up)
     // Ниже горловины отлёт ложится на ткань вещи, а не уходит в неё.
     const lying = surfacePoint(rings, free[1], angle, 0.3)
     return distanceFromAxis(rings, lying) > distanceFromAxis(rings, free) ? lying : free
