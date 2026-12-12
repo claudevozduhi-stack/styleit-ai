@@ -51,12 +51,14 @@ styleit-ai/
 │   │   ├── core/              # config.py (настройки из env), security.py (заголовки, CORS, лимиты), db.py
 │   │   ├── models/            # SQLAlchemy-модели (таблицы)
 │   │   ├── schemas/           # Pydantic-схемы запросов и ответов
-│   │   ├── api/               # роутеры: catalog, analysis, size, stylist, health
+│   │   ├── api/               # роутеры: catalog, analysis, size, stylist, look_ai, health
 │   │   ├── services/          # бизнес-логика
 │   │   │   ├── body_analysis.py   # тип фигуры по меркам
 │   │   │   ├── color_analysis.py  # цветотип по HEX-цветам
 │   │   │   ├── size_engine.py     # подбор размера и посадка по зонам
 │   │   │   ├── stylist.py         # кандидаты → Claude → валидация капсулы
+│   │   │   ├── replacement.py     # умная замена вещи образа (кандидаты слота → Claude → проверка)
+│   │   │   ├── look_review.py     # ИИ-разбор образа (посадка кодом + пояснения Claude)
 │   │   │   ├── estimate.py        # смета
 │   │   │   ├── limits.py          # Freemium-лимиты по анонимному ID
 │   │   │   └── metrics.py         # обезличенная статистика ИИ-запросов

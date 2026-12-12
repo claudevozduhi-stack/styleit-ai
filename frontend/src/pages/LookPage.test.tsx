@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { saveCapsule, saveMeasurements } from '../storage/localStore'
+import { replaceResponse } from '../features/look-ai/testData'
+import { loadCapsule, saveCapsule, saveMeasurements } from '../storage/localStore'
 import { outfitCapsule } from '../tests/fixtures'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
 import type { Category } from '../types/catalog'
@@ -100,5 +101,28 @@ describe('LookPage', () => {
     vi.spyOn(api, 'recommendSize').mockRejectedValue(new Error('Нет размерной сетки'))
     renderAt('/looks/1-2')
     expect(await screen.findByRole('alert')).toHaveTextContent('Нет размерной сетки')
+  })
+  it('заменяет вещь во всей капсуле и открывает образ с новой вещью', async () => {
+    saveCapsule(outfitCapsule)
+    const sizeSpy = vi
+      .spyOn(api, 'recommendSize')
+      .mockImplementation((productId) => Promise.resolve(recommendation(productId)))
+    vi.spyOn(api, 'replaceItem').mockResolvedValue(replaceResponse)
+    renderAt('/looks/1-2-4')
+
+    await screen.findByTestId('scene')
+    // Вещи идут слоями: джинсы, футболка, куртка — футболка вторая.
+    fireEvent.click(screen.getAllByRole('button', { name: /Заменить вещь/ })[1]!)
+    fireEvent.click(screen.getByRole('button', { name: 'Дешевле' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Во всей капсуле/ }))
+
+    await waitFor(() => expect(sizeSpy).toHaveBeenCalledWith(7, expect.anything()))
+    const saved = loadCapsule()!
+    expect(saved.looks.map((look) => look.items.map((item) => item.product.id))).toEqual([
+      [7, 2],
+      [3, 7, 4],
+    ])
+    expect(saved.estimate.total_kzt).toBe(7990 + 7000 + 8000 + 9000)
+    expect(await screen.findByRole('button', { name: /Разобрать образ с ИИ/ })).toBeInTheDocument()
   })
 })

@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field, model_validator
 from app.schemas.look_ai import AiSource, LookContextIn
 from app.schemas.stylist import LookItemOut
 
-MAX_CAPSULE_LOOKS = 20  # образы стилиста плюс добавленные пользователем
+MAX_CAPSULE_LOOKS = 40  # образы стилиста плюс сохранённые пользователем замены
+MAX_ITEMS_PER_LOOK = 6
 MAX_CHOICES = 3
 
 
@@ -39,8 +40,10 @@ class ReplaceRequest(LookContextIn):
         if self.replace_product_id not in self.item_ids():
             raise ValueError("заменяемой вещи нет в образе")
         for look in self.capsule_looks:
-            if not 1 <= len(look) <= MAX_CAPSULE_LOOKS:
-                raise ValueError("образ капсулы должен содержать от 1 до 20 вещей")
+            if not 1 <= len(look) <= MAX_ITEMS_PER_LOOK:
+                raise ValueError(
+                    f"образ капсулы должен содержать от 1 до {MAX_ITEMS_PER_LOOK} вещей"
+                )
         return self
 
 

@@ -1,12 +1,12 @@
 // Страница образа: все вещи образа сразу на 3D-фигуре по меркам, размеры и сумма.
 import { useQueries } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { EmptyState } from '../components/PageHeader'
 import { ItemCard } from '../features/capsule/ItemCard'
 import { formatKzt } from '../features/capsule/labels'
-import { findOutfit, type Outfit } from '../features/capsule/outfits'
+import { findOutfit, outfitId as outfitIdOf, type Outfit } from '../features/capsule/outfits'
 import { ColorModeSwitch, SizeSwitcher, TightWarning } from '../features/fitting/FitPanel'
 import type { ColorMode } from '../features/fitting/garment'
 import { SkinToneSwitch } from '../features/fitting/SkinToneSwitch'
@@ -16,9 +16,20 @@ import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import type { SceneGarment } from '../features/fitting/layers'
 import { loadFittingScene, usePreloadFittingRoom } from '../features/fitting/preload'
-import { loadCapsule, loadColorType, loadMeasurements } from '../storage/localStore'
+import type { LookAiInput } from '../features/look-ai/context'
+import { LookReviewPanel } from '../features/look-ai/LookReviewPanel'
+import { ReplaceItemPanel } from '../features/look-ai/ReplaceItemPanel'
+import { applyReplacement, itemsAfterReplacement } from '../features/look-ai/swap'
+import {
+  loadCapsule,
+  loadCapsuleParams,
+  loadColorType,
+  loadMeasurements,
+  saveCapsule,
+} from '../storage/localStore'
 import type { SizeOption, SizeRecommendation } from '../types/analysis'
 import type { Measurements } from '../types/body'
+import type { ReplaceScope, ReplacementOption } from '../types/lookAi'
 
 const FittingScene = lazy(loadFittingScene)
 
@@ -59,9 +70,39 @@ function useOutfitSizes(outfit: Outfit | undefined, measurements: Measurements |
   })
 }
 
-/** Страница образа /looks/:outfitId. */
+/**
+ * Данные для ИИ-замены и разбора: капсула, её стиль и повод, цветотип и выбранные размеры.
+ * Пока размеры не посчитаны, ИИ-функции не показываются.
+ */
+function useLookAiInput(
+  measurements: Measurements | null,
+  outfit: Outfit | undefined,
+  garments: SceneGarment[],
+): LookAiInput | null {
+  const [saved] = useState(() => ({
+    capsule: loadCapsule(),
+    params: loadCapsuleParams(),
+    colorType: loadColorType(),
+  }))
+  return useMemo(() => {
+    if (!measurements || !outfit || !saved.capsule || garments.length === 0) return null
+    const sizes = garments.map((garment) => garment.option)
+    return { ...saved, capsule: saved.capsule, measurements, outfit, sizes }
+  }, [measurements, outfit, saved, garments])
+}
+
+/**
+ * Страница образа /looks/:outfitId. Ключ по адресу пересоздаёт страницу после замены вещи:
+ * образ, размеры и 3D-фигура читаются заново для нового набора вещей.
+ */
 export function LookPage() {
   const outfitId = useParams().outfitId ?? ''
+  return <LookView key={outfitId} outfitId={outfitId} />
+}
+
+/** Содержимое страницы образа. */
+function LookView({ outfitId }: { outfitId: string }) {
+  const navigate = useNavigate()
   // Данные читаются один раз: иначе 3D-сетка пересчитывалась бы при каждом рендере.
   const [measurements] = useState(loadMeasurements)
   const [outfit] = useState(() => loadOutfit(outfitId))
@@ -92,6 +133,14 @@ export function LookPage() {
       option: picked[item.product.id] ?? (recommendations[index] as SizeRecommendation).recommended,
     }))
   }, [outfit, sizes.data, picked])
+  const aiInput = useLookAiInput(measurements, outfit, garments)
+
+  /** Сохраняет замену в капсуле и открывает страницу образа с новой вещью. */
+  function applyChoice(oldId: number, option: ReplacementOption, scope: ReplaceScope) {
+    if (!aiInput) return
+    saveCapsule(applyReplacement(aiInput.capsule, aiInput.outfit, oldId, option.item, scope))
+    navigate(`/looks/${outfitIdOf(itemsAfterReplacement(aiInput.outfit, oldId, option.item))}`)
+  }
 
   if (!measurements) return <Notice text="Сначала" to="/measurements" link="введите мерки" />
   if (!outfit) {
@@ -164,9 +213,21 @@ export function LookPage() {
                     selected={garments[index]?.option ?? recommendation.recommended}
                     options={recommendation.options}
                   />
+                  {aiInput && (
+                    <ReplaceItemPanel
+                      input={aiInput}
+                      item={item}
+                      onApply={(option, scope) => applyChoice(item.product.id, option, scope)}
+                    />
+                  )}
                 </div>
               )
             })}
+          {aiInput && (
+            <div className="border-t border-line pt-5">
+              <LookReviewPanel input={aiInput} />
+            </div>
+          )}
         </div>
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 lg:grid-cols-4">

@@ -13,6 +13,8 @@ import {
   loadMeasurements,
   saveSkinTone,
   saveMeasurements,
+  loadCapsuleParams,
+  saveCapsuleParams,
 } from './localStore'
 
 const sample: Measurements = {
@@ -89,5 +91,15 @@ describe('localStore', () => {
     saveHairStyle('long')
     clearAllUserData()
     expect(loadHairStyle()).toBeNull()
+  })
+  it('сохраняет стиль и повод капсулы и отбрасывает повреждённые', () => {
+    expect(loadCapsuleParams()).toBeNull()
+    saveCapsuleParams({ style: 'office', occasion: 'work' })
+    expect(loadCapsuleParams()).toEqual({ style: 'office', occasion: 'work' })
+    window.localStorage.setItem('styleit:capsule-params', '{"style":"x","occasion":"work"}')
+    expect(loadCapsuleParams()).toBeNull()
+    saveCapsuleParams({ style: 'casual', occasion: 'date' })
+    clearAllUserData()
+    expect(loadCapsuleParams()).toBeNull()
   })
 })
