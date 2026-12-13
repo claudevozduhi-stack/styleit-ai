@@ -14,6 +14,7 @@ import {
   type ReliefGrid,
   type SmoothRelief,
 } from './faceSmoothing'
+import { faceDetail, sculptRelief } from './faceSculpt'
 import { fitHuman } from './humanFit'
 import { humanMeshData } from './humanMesh'
 import { PART } from './humanModel'
@@ -135,16 +136,18 @@ describe('подвижность лица', () => {
 })
 
 describe('гладкое лицо на подогнанном теле', () => {
-  it('нос, губы и глазницы исчезают: рельеф лица гладкий', () => {
+  it('мелкие черты (веки, губы, ноздри) исчезают: лицо лежит на мягком рельефе манекена', () => {
     const fitted = fitHuman(model, female)
     const frame = faceFrame(model, fitted.positions)
-    const smooth = fitRelief(frontRelief(model, fitted.positions, frame), frame)
+    const relief = frontRelief(model, fitted.positions, frame)
+    const polynomial = fitRelief(relief, frame)
+    const smooth = sculptRelief(polynomial, frame, faceDetail(relief, polynomial))
     const before = compareWithSmooth(fitted.positions, smooth)
     smoothFace(model, fitted.positions)
     const after = compareWithSmooth(fitted.positions, smooth)
     expect(before.closeShare).toBeLessThan(0.3)
     expect(before.protrusion).toBeGreaterThan(1)
-    // Почти вся середина лица лежит на гладкой поверхности и ничего не выступает над ней.
+    // Почти вся середина лица лежит на мягком рельефе и ничего не выступает над ней.
     // Остаются только узкие щели век и рта чуть глубже — их скрывают гладкие нормали.
     expect(after.closeShare).toBeGreaterThan(0.8)
     expect(after.protrusion).toBeLessThan(0.1)
