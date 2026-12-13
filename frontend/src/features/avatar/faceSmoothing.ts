@@ -4,6 +4,7 @@
 // или назад на разницу между ним и исходным рельефом. Сдвиг одинаков для всех вершин одной
 // точки лица, поэтому внутренние полости (рот, глазницы) остаются позади поверхности и не
 // проступают наружу. Уши, затылок и линия челюсти не меняются. Чистые функции без three.js.
+import { faceDetail, sculptRelief } from './faceSculpt'
 import { PART, jointPosition, type HumanModel } from './humanModel'
 
 type Vec3 = [number, number, number]
@@ -350,7 +351,9 @@ function vertexWeights(
 export function smoothFace(model: HumanModel, positions: Float32Array): FaceSurface {
   const frame = faceFrame(model, positions)
   const relief = frontRelief(model, positions, frame)
-  const smooth = fitRelief(relief, frame)
+  // Гладкий рельеф с выпрямленным профилем и мягкими чертами манекена (avatar/faceSculpt.ts).
+  const polynomial = fitRelief(relief, frame)
+  const smooth = sculptRelief(polynomial, frame, faceDetail(relief, polynomial))
   const weights = vertexWeights(model, positions, frame, relief)
   for (let pass = 0; pass < SMOOTHING_PASSES; pass += 1) {
     // Зазор для скрытых вершин — только в первом проходе, дальше они уже позади.
