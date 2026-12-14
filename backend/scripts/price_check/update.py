@@ -68,7 +68,9 @@ def _decide(row: CsvRow, check: CheckResult) -> tuple[Outcome, int | None, str]:
         return Outcome.OUT_OF_STOCK, None, f"страница удалена (HTTP {check.fetch.http_code})"
     offer = check.offer
     if check.fetch.status is not FetchStatus.OK or offer is None:
-        return Outcome.UNVERIFIED, None, check.fetch.status.value
+        code = check.fetch.http_code
+        detail = check.fetch.status.value + (f" (HTTP {code})" if code else "")
+        return Outcome.UNVERIFIED, None, detail
     if offer.availability is Availability.OUT_OF_STOCK:
         return Outcome.OUT_OF_STOCK, offer.price_kzt, f"магазин: нет в наличии ({offer.source})"
     if offer.price_kzt is None:

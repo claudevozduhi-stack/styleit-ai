@@ -127,7 +127,8 @@ def test_robots_disallow_and_crawl_delay() -> None:
 
 def test_server_error_on_robots_closes_site() -> None:
     site = FakeSite({ROBOTS: RawResponse(503, "")})
-    assert site.fetcher().fetch("https://shop.example/p/1").status is FetchStatus.DISALLOWED
+    result = site.fetcher().fetch("https://shop.example/p/1")
+    assert result == FetchResult(FetchStatus.ROBOTS_UNAVAILABLE, http_code=503)
     assert site.requested == [ROBOTS]
 
 

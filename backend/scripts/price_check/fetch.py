@@ -36,6 +36,7 @@ class FetchStatus(StrEnum):
     NOT_FOUND = "not_found"  # 404 или 410: товар удалён с сайта
     BLOCKED = "blocked"  # сайт отказал автоматическим запросам
     DISALLOWED = "disallowed"  # адрес запрещён robots.txt
+    ROBOTS_UNAVAILABLE = "robots_unavailable"  # robots.txt не получен: сайт не трогаем
     ERROR = "error"  # сеть, таймаут, ошибка сервера
 
 
@@ -79,6 +80,8 @@ class _SiteState:
 
     robots: RobotFileParser | None
     delay: float
+    # Код ответа на robots.txt (0 — сеть): объясняет в отчёте, почему сайт не проверен.
+    robots_code: int = 0
     last_request: float | None = None
     blocked_in_row: int = 0
 
@@ -96,7 +99,9 @@ class PoliteFetcher:
     def fetch(self, url: str) -> FetchResult:
         """Загружает страницу товара, если это разрешено, и сообщает итог."""
         site = self._site(url)
-        if site.robots is None or not site.robots.can_fetch(USER_AGENT, url):
+        if site.robots is None:
+            return FetchResult(FetchStatus.ROBOTS_UNAVAILABLE, http_code=site.robots_code or None)
+        if not site.robots.can_fetch(USER_AGENT, url):
             return FetchResult(FetchStatus.DISALLOWED)
         if site.blocked_in_row >= MAX_BLOCKED_IN_ROW:
             return FetchResult(FetchStatus.BLOCKED)
@@ -123,6 +128,7 @@ class PoliteFetcher:
             state = _SiteState(robots=None, delay=self.min_delay)
             response = self._get(state, f"{origin}/robots.txt")
             state.robots = _parse_robots(response)
+            state.robots_code = response.code
             if state.robots is not None:
                 crawl_delay = state.robots.crawl_delay(USER_AGENT)
                 state.delay = max(self.min_delay, float(crawl_delay or 0))
