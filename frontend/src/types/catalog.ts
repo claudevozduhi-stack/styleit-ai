@@ -20,7 +20,13 @@ export interface Product {
   style_tags: Style[]
   season: Season
   product_url: string
+  /** Дата последней проверки цены в магазине, ISO: 2026-11-24. */
   collected_at: string
+  /**
+   * Есть ли вещь в продаже на дату collected_at. Новые рекомендации её не содержат, но в
+   * образах, сохранённых раньше, она может остаться. В старых сохранениях поля нет.
+   */
+  in_stock?: boolean
 }
 
 export interface CatalogPage {

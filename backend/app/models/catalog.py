@@ -7,7 +7,7 @@
 
 from datetime import date
 
-from sqlalchemy import Date, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Date, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -89,6 +89,9 @@ class Product(Base):
     season: Mapped[str] = mapped_column(String(20))
     product_url: Mapped[str] = mapped_column(String(500))
     collected_at: Mapped[date] = mapped_column(Date)
+    # Есть ли вещь в продаже на дату collected_at. Снятые вещи не рекомендуются,
+    # но остаются в базе: на них могут ссылаться образы, сохранённые в браузере.
+    in_stock: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
     store: Mapped[Store] = relationship()
     brand: Mapped[Brand] = relationship()

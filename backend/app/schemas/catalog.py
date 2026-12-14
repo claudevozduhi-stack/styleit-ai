@@ -25,6 +25,7 @@ class ProductOut(BaseModel):
     season: Season
     product_url: str
     collected_at: date
+    in_stock: bool
 
 
 class CatalogPage(BaseModel):

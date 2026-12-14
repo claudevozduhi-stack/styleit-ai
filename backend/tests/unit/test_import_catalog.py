@@ -17,8 +17,10 @@ def copy_fixture(tmp_path: Path) -> Path:
 def test_fixture_catalog_is_valid() -> None:
     parsed = parse_catalog(FIXTURE_DATA)
     assert parsed.errors == []
-    assert len(parsed.products) == 4
+    assert len(parsed.products) == 5
     assert parsed.products[0].color_hex == "#ffffff"
+    # Последняя строка фикстуры — товар, снятый с продажи.
+    assert [product.in_stock for product in parsed.products] == [True, True, True, True, False]
 
 
 def test_bad_hex_and_unknown_category_are_reported_with_line(tmp_path: Path) -> None:
@@ -27,11 +29,11 @@ def test_bad_hex_and_unknown_category_are_reported_with_line(tmp_path: Path) -> 
     with products.open("a", encoding="utf-8") as file:
         file.write(
             "Тестовый магазин,Тест,Шляпа,hat,unisex,1000,красный,red,casual,all,"
-            "https://example.com/p/9,2026-11-24\n"
+            "https://example.com/p/9,2026-11-24,true\n"
         )
     errors = parse_catalog(data).errors
-    assert any("products.csv:6: category" in error for error in errors)
-    assert any("products.csv:6: color_hex" in error for error in errors)
+    assert any("products.csv:7: category" in error for error in errors)
+    assert any("products.csv:7: color_hex" in error for error in errors)
 
 
 def test_product_without_size_chart_is_rejected(tmp_path: Path) -> None:
@@ -39,10 +41,21 @@ def test_product_without_size_chart_is_rejected(tmp_path: Path) -> None:
     with (data / "catalog" / "products.csv").open("a", encoding="utf-8") as file:
         file.write(
             "Тестовый магазин,Тест,Джинсы,jeans,male,9990,синий,#1f3a93,casual,all,"
-            "https://example.com/p/10,2026-11-24\n"
+            "https://example.com/p/10,2026-11-24,true\n"
         )
     errors = parse_catalog(data).errors
     assert any("нет размерной сетки" in error for error in errors)
+
+
+def test_in_stock_must_be_boolean(tmp_path: Path) -> None:
+    data = copy_fixture(tmp_path)
+    with (data / "catalog" / "products.csv").open("a", encoding="utf-8") as file:
+        file.write(
+            "Тестовый магазин,Тест,Футболка,tshirt,unisex,1000,белый,#ffffff,casual,all,"
+            "https://example.com/p/11,2026-11-24,maybe\n"
+        )
+    errors = parse_catalog(data).errors
+    assert any("products.csv:7: in_stock" in error for error in errors)
 
 
 def test_half_filled_range_is_rejected(tmp_path: Path) -> None:

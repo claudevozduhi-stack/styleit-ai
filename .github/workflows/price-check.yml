@@ -1,0 +1,101 @@
+# Еженедельная сверка цен и наличия товаров каталога с сайтами магазинов.
+# Скрипт backend/scripts/check_prices.py открывает только ссылки из data/catalog/products.csv,
+# соблюдает robots.txt и паузы и не обходит защиту сайтов. Каталог сам не меняется: если цены
+# или наличие разошлись, открывается pull request с обновлённым CSV и отчётом — его нужно
+# просмотреть и слить. После слияния Render пересобирает бэкенд, и база каталога обновляется.
+#
+# Чтобы workflow мог открывать pull request, в настройках репозитория нужно включить
+# Settings → Actions → General → «Allow GitHub Actions to create and approve pull requests».
+# Pull request, открытый токеном GITHUB_TOKEN, не запускает CI сам: перед слиянием CI можно
+# запустить, закрыв и снова открыв его, или добавив коммит.
+name: Price check
+
+on:
+  schedule:
+    # Понедельник, 08:00 по Астане (UTC+5).
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      sample:
+        description: "Проверить только N товаров каждого магазина (пусто — все)"
+        required: false
+        default: ""
+  # Пробный прогон на нескольких товарах при изменении самого скрипта: показывает, читаются ли
+  # цены с живых сайтов. Каталог при этом не меняется.
+  pull_request:
+    paths:
+      - "backend/scripts/check_prices.py"
+      - "backend/scripts/price_check/**"
+      - ".github/workflows/price-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: price-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q .
+      - name: Пробная сверка 5 товаров каждого магазина
+        run: |
+          python -m scripts.check_prices --dry-run --sample 5 --report /tmp/report.md
+          cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+
+  update:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # 525 товаров с паузой 3 секунды — около получаса.
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q .
+      - name: Сверка цен
+        env:
+          SAMPLE: ${{ inputs.sample }}
+        run: |
+          args=(--report /tmp/report.md)
+          if [ -n "$SAMPLE" ]; then args+=(--sample "$SAMPLE"); fi
+          python -m scripts.check_prices "${args[@]}"
+          cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Проверка обновлённого каталога импортом
+        run: python -m scripts.import_catalog --db /tmp/catalog.db
+      - name: Pull request с обновлением
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- ../data; then
+            echo "Каталог не изменился." && exit 0
+          fi
+          branch="fix/prices-$(date -u +%F)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add ../data/catalog
+          git commit -m "fix: обновить цены и наличие каталога на $(date -u +%F)"
+          git push --force-with-lease origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$branch" --base "${{ github.event.repository.default_branch }}" \
+              --title "fix: цены и наличие каталога на $(date -u +%F)" --body-file /tmp/report.md
+          fi

@@ -165,6 +165,7 @@ def write_catalog(parsed: ParsedCatalog, db_path: Path) -> None:
                     season=product.season.value,
                     product_url=str(product.product_url),
                     collected_at=product.collected_at,
+                    in_stock=product.in_stock,
                 )
             )
         session.commit()
