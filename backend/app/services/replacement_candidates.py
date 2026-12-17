@@ -11,12 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.core.vocab import CATEGORY_SLOT, Category, Confidence, Gender, Slot, Style
 from app.models import Product
-from app.repositories.catalog import CatalogFilter, find_products
-from app.repositories.size_charts import get_size_rows
+from app.repositories.catalog import CatalogFilter, find_products, get_products_by_ids
 from app.schemas.look_replace import ReplaceRequest, ReplaceWish
 from app.schemas.size import SizeOption
 from app.services.color import palette_distance
-from app.services.size_engine import SizeRow, describe, evaluate_sizes, pick_best
+from app.services.product_size import SizeRowsCache, size_product
 
 MAX_CATALOG_SCAN = 1000  # верхняя граница просмотра каталога за один запрос
 FORMAL_STYLES = {Style.OFFICE.value, Style.EVENING.value}
@@ -35,28 +34,17 @@ class ReplacementCandidate:
 
 
 def _size_candidate(
-    session: Session,
-    product: Product,
-    request: ReplaceRequest,
-    cache: dict[tuple[int, str, str], list[SizeRow]],
+    session: Session, product: Product, request: ReplaceRequest, cache: SizeRowsCache
 ) -> ReplacementCandidate | None:
     """Подбирает размер; вещь без размера или с низкой уверенностью отбрасывается."""
-    key = (product.brand_id, product.category, product.gender)
-    if key not in cache:
-        cache[key] = get_size_rows(session, product)
-    rows = cache[key]
-    if not rows:
-        return None
-    options = evaluate_sizes(Category(product.category), rows, request.measurements)
-    best = pick_best(options)
-    confidence, note = describe(best, options)
-    if confidence == Confidence.LOW:
+    size = size_product(session, product, request.measurements, cache)
+    if size is None or size.confidence == Confidence.LOW:
         return None
     return ReplacementCandidate(
         product=product,
-        size=best,
-        size_confidence=confidence,
-        size_note=note,
+        size=size.best,
+        size_confidence=size.confidence,
+        size_note=size.note,
         palette_distance=palette_distance(product.color_hex, request.palette_hex),
     )
 
@@ -91,6 +79,15 @@ def _wish_rank(candidate: ReplacementCandidate, replaced: Product, wish: Replace
     return 0.0
 
 
+def _taken_accessory_kinds(session: Session, look_ids: set[int], replaced: Product) -> set[str]:
+    """Виды аксессуаров, которые уже есть в образе кроме заменяемого: вторая сумка не нужна."""
+    return {
+        product.category
+        for product in get_products_by_ids(session, list(look_ids)).values()
+        if product.id != replaced.id and CATEGORY_SLOT[Category(product.category)] == Slot.ACCESSORY
+    }
+
+
 def find_replacements(
     session: Session, request: ReplaceRequest, replaced: Product
 ) -> list[ReplacementCandidate]:
@@ -99,10 +96,13 @@ def find_replacements(
     flt = CatalogFilter(gender=Gender(request.measurements.gender), style=_style_filter(request))
     _, products = find_products(session, flt, limit=MAX_CATALOG_SCAN, offset=0)
     look_ids = set(request.item_ids())
-    cache: dict[tuple[int, str, str], list[SizeRow]] = {}
+    taken = _taken_accessory_kinds(session, look_ids, replaced)
+    cache: SizeRowsCache = {}
     found: list[ReplacementCandidate] = []
     for product in products:
         if product.id in look_ids or CATEGORY_SLOT[Category(product.category)] != slot:
+            continue
+        if product.category in taken:
             continue
         if not _matches_wish(product, replaced, request.wish):
             continue

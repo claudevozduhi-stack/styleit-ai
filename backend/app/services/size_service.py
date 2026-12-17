@@ -1,13 +1,11 @@
-"""Сценарий подбора размера: товар из каталога → его сетка → расчёт."""
+"""Сценарий подбора размера: товар из каталога → его сетка (или размер без сетки) → расчёт."""
 
 from sqlalchemy.orm import Session
 
-from app.core.vocab import Category
 from app.repositories.catalog import get_products_by_ids
-from app.repositories.size_charts import get_size_rows
 from app.schemas.body import MeasurementsIn
 from app.schemas.size import SizeRecommendation
-from app.services.size_engine import describe, evaluate_sizes, pick_best
+from app.services.product_size import size_product
 
 
 class ProductNotFoundError(LookupError):
@@ -25,17 +23,13 @@ def recommend_size(
     product = get_products_by_ids(session, [product_id]).get(product_id)
     if product is None:
         raise ProductNotFoundError(product_id)
-    rows = get_size_rows(session, product)
-    if not rows:
+    size = size_product(session, product, measurements)
+    if size is None:
         raise SizeChartMissingError(product_id)
-
-    options = evaluate_sizes(Category(product.category), rows, measurements)
-    best = pick_best(options)
-    confidence, note = describe(best, options)
     return SizeRecommendation(
         product_id=product_id,
-        recommended=best,
-        confidence=confidence,
-        note=note,
-        options=options,
+        recommended=size.best,
+        confidence=size.confidence,
+        note=size.note,
+        options=size.options,
     )

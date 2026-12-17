@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 import app.models  # noqa: F401  (регистрирует таблицы в Base.metadata)
 from app.core.config import BACKEND_DIR
 from app.core.db import Base, build_engine
+from app.core.vocab import CHART_SIZED_CATEGORIES
 from app.models import Brand, Product, SizeChart, Store
 from app.schemas.catalog_import import ProductRow, SizeChartRow, StoreRow
 
@@ -79,7 +80,10 @@ def parse_catalog(data_dir: Path) -> ParsedCatalog:
 
 
 def check_references(parsed: ParsedCatalog) -> None:
-    """Проверяет связи: магазины существуют, у каждого товара есть размерная сетка."""
+    """Проверяет связи: магазины существуют, у каждой вещи одежды есть размерная сетка.
+
+    Обувь, головные уборы и аксессуары сетки по обхватам не имеют (services/free_size.py).
+    """
     store_names = {store.name for store in parsed.stores}
     if len(store_names) != len(parsed.stores):
         parsed.errors.append("stores.csv: названия магазинов повторяются")
@@ -100,6 +104,8 @@ def check_references(parsed: ParsedCatalog) -> None:
             parsed.errors.append(
                 f"products.csv: «{product.title}»: неизвестный магазин «{product.store}»"
             )
+        if product.category not in CHART_SIZED_CATEGORIES:
+            continue
         if (product.store, product.brand, product.category, product.gender) not in chart_keys:
             parsed.errors.append(
                 f"products.csv: «{product.title}»: нет размерной сетки для "

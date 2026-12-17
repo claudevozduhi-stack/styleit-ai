@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 from app.core.vocab import CATEGORY_SLOT, Category, Slot
 from app.models import Product
 from app.repositories.catalog import get_products_by_ids
-from app.repositories.size_charts import get_size_rows
 from app.schemas.look_ai import ItemFitOut, LookContextIn, LookItemIn
 from app.schemas.size import SizeOption
-from app.services.look_fit import assess_fit
-from app.services.size_engine import evaluate_sizes, pick_best
+from app.services.free_size import is_free_size
+from app.services.look_fit import FitAssessment, assess_fit
+from app.services.product_size import ProductSize, size_product
 
 
 class LookItemNotFoundError(LookupError):
@@ -37,31 +37,48 @@ class LookItemFacts:
     fit: ItemFitOut
 
 
+def _selected_option(
+    product: Product, item: LookItemIn, size: ProductSize, free: bool
+) -> SizeOption:
+    """Выбранный размер из сетки. Без сетки вариант один: его и берём, даже если подпись
+    устарела (например, размер обуви указали в мерках уже после сборки капсулы)."""
+    if free:
+        return size.best
+    selected = next((o for o in size.options if o.size_label == item.size_label), None)
+    if selected is None:
+        raise LookSizeError(f"Размера {item.size_label} нет в сетке вещи «{product.title}».")
+    return selected
+
+
+def _assessment(selected: SizeOption, size: ProductSize, free: bool) -> FitAssessment:
+    """Посадка одежды по зонам; у вещей без сетки — пояснение к размеру и низкий риск."""
+    if free:
+        return FitAssessment(confidence=size.confidence, return_risk="low", verdict=size.note)
+    return assess_fit(selected, size.best)
+
+
 def _item_facts(
     session: Session, product: Product, item: LookItemIn, request: LookContextIn
 ) -> LookItemFacts:
-    """Оценивает размеры одной вещи по сетке её бренда."""
-    rows = get_size_rows(session, product)
-    if not rows:
+    """Оценивает выбранный и рекомендуемый размеры одной вещи."""
+    size = size_product(session, product, request.measurements)
+    if size is None:
         raise LookSizeError(f"Для вещи «{product.title}» нет размерной сетки.")
     category = Category(product.category)
-    options = evaluate_sizes(category, rows, request.measurements)
-    selected = next((o for o in options if o.size_label == item.size_label), None)
-    if selected is None:
-        raise LookSizeError(f"Размера {item.size_label} нет в сетке вещи «{product.title}».")
-    recommended = pick_best(options)
-    assessment = assess_fit(selected, recommended)
+    free = is_free_size(category)
+    selected = _selected_option(product, item, size, free)
+    assessment = _assessment(selected, size, free)
     fit = ItemFitOut(
         product_id=product.id,
         title=product.title,
         brand=product.brand.name,
         size_label=selected.size_label,
-        recommended_size=recommended.size_label,
+        recommended_size=size.best.size_label,
         confidence=assessment.confidence,
         return_risk=assessment.return_risk,
         verdict=assessment.verdict,
     )
-    return LookItemFacts(product, CATEGORY_SLOT[category], selected, recommended, fit)
+    return LookItemFacts(product, CATEGORY_SLOT[category], selected, size.best, fit)
 
 
 def load_look(session: Session, request: LookContextIn) -> list[LookItemFacts]:

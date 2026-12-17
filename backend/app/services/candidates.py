@@ -14,13 +14,12 @@ from sqlalchemy.orm import Session
 from app.core.vocab import CATEGORY_SLOT, Category, Confidence, Gender, Slot
 from app.models import Product
 from app.repositories.catalog import CatalogFilter, find_products
-from app.repositories.size_charts import get_size_rows
 from app.schemas.size import SizeOption
 from app.schemas.stylist import CapsuleRequest
 from app.services.color import palette_distance
-from app.services.size_engine import SizeRow, describe, evaluate_sizes, pick_best
+from app.services.product_size import SizeRowsCache, size_product
 
-MAX_PER_SLOT = 8  # не больше стольких вещей каждого типа в промпте
+MAX_PER_SLOT = 8  # не больше стольких вещей каждого места в образе в промпте
 MAX_CATALOG_SCAN = 1000  # верхняя граница просмотра каталога за один запрос
 
 
@@ -40,44 +39,25 @@ class NotEnoughCandidatesError(LookupError):
     """В каталоге нет вещей, из которых можно собрать хотя бы один образ."""
 
 
-def _size_rows_cached(
-    session: Session, product: Product, cache: dict[tuple[int, str, str], list[SizeRow]]
-) -> list[SizeRow]:
-    """Сетка одного бренда, категории и пола загружается из БД один раз за запрос."""
-    key = (product.brand_id, product.category, product.gender)
-    if key not in cache:
-        cache[key] = get_size_rows(session, product)
-    return cache[key]
-
-
 def _to_candidate(
-    session: Session,
-    product: Product,
-    request: CapsuleRequest,
-    cache: dict[tuple[int, str, str], list[SizeRow]],
+    session: Session, product: Product, request: CapsuleRequest, cache: SizeRowsCache
 ) -> Candidate | None:
     """Подбирает размер; вещь без подходящего размера отбрасывается."""
-    rows = _size_rows_cached(session, product, cache)
-    if not rows:
-        return None
-    category = Category(product.category)
-    options = evaluate_sizes(category, rows, request.measurements)
-    best = pick_best(options)
-    confidence, note = describe(best, options)
-    if confidence == Confidence.LOW:
+    size = size_product(session, product, request.measurements, cache)
+    if size is None or size.confidence == Confidence.LOW:
         return None
     return Candidate(
         product=product,
-        slot=CATEGORY_SLOT[category],
-        size=best,
-        size_confidence=confidence,
-        size_note=note,
+        slot=CATEGORY_SLOT[Category(product.category)],
+        size=size.best,
+        size_confidence=size.confidence,
+        size_note=size.note,
         palette_distance=palette_distance(product.color_hex, request.palette_hex),
     )
 
 
 def can_build_look(slots: set[Slot]) -> bool:
-    """Можно ли собрать хотя бы один образ: верх + низ или платье."""
+    """Можно ли собрать хотя бы один образ: верх + низ или платье (дополнения необязательны)."""
     return Slot.DRESS in slots or {Slot.TOP, Slot.BOTTOM} <= slots
 
 
@@ -90,7 +70,7 @@ def select_candidates(session: Session, request: CapsuleRequest) -> list[Candida
     )
     _, products = find_products(session, flt, limit=MAX_CATALOG_SCAN, offset=0)
 
-    cache: dict[tuple[int, str, str], list[SizeRow]] = {}
+    cache: SizeRowsCache = {}
     by_slot: dict[Slot, list[Candidate]] = defaultdict(list)
     for product in products:
         candidate = _to_candidate(session, product, request, cache)

@@ -24,6 +24,9 @@ class MeasurementsIn(BaseModel):
     hips_cm: float = Field(ge=50, le=200)
     shoulders_cm: float | None = Field(default=None, ge=25, le=70)
     inseam_cm: float | None = Field(default=None, ge=50, le=110)
+    shoe_size_eu: float | None = Field(
+        default=None, ge=33, le=50, multiple_of=0.5, description="Привычный размер обуви (EU)"
+    )
 
 
 class BodyAnalysisOut(BaseModel):

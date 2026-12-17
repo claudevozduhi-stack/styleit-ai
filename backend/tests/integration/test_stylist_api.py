@@ -84,7 +84,21 @@ def test_prompt_contains_no_personal_data(client: TestClient, fake_llm: FakeLLM)
     assert payload["body_type"] == "hourglass"
     # Офисные брюки не подходят под стиль casual и не попадают в кандидаты.
     titles = {c["title"] for c in payload["candidates"]}
-    assert titles == {"Футболка базовая", "Футболка оверсайз", "Брюки карго"}
+    assert titles == {
+        "Футболка базовая",
+        "Футболка оверсайз",
+        "Брюки карго",
+        "Кеды кожаные",
+        "Кепка хлопковая",
+        "Сумка на плечо",
+        "Ремень кожаный",
+        "Ремень плетёный",
+    }
+    # Дополнения к образу приходят со своим местом в образе и сезоном.
+    slots = {c["title"]: (c["slot"], c["season"]) for c in payload["candidates"]}
+    assert slots["Кеды кожаные"] == ("shoes", "all")
+    assert slots["Кепка хлопковая"] == ("headwear", "summer")
+    assert slots["Ремень кожаный"] == ("accessory", "all")
 
 
 def test_invalid_answer_is_retried_with_feedback(client: TestClient, fake_llm: FakeLLM) -> None:
@@ -101,6 +115,42 @@ def test_invalid_answer_is_retried_with_feedback(client: TestClient, fake_llm: F
     assert [m.role for m in messages] == ["user", "assistant", "user"]
     assert "один верх и один низ" in messages[2].text
     assert client.get("/stylist/stats").json()["retries"] == 1
+
+
+def test_capsule_with_shoes_hat_and_accessories(client: TestClient, fake_llm: FakeLLM) -> None:
+    item = ids(client)
+    look = [
+        item["Футболка базовая"],
+        item["Брюки карго"],
+        item["Кеды кожаные"],
+        item["Кепка хлопковая"],
+        item["Сумка на плечо"],
+        item["Ремень кожаный"],
+    ]
+    fake_llm.responses = [capsule(look)]
+    body = {**REQUEST, "budget_kzt": 60_000, "measurements": {**BODY, "shoe_size_eu": 38}}
+    response = post(client, body)
+    assert response.status_code == 200, response.text
+    sizes = {
+        i["product"]["title"]: i["recommended_size"] for i in response.json()["looks"][0]["items"]
+    }
+    assert sizes["Кеды кожаные"] == "38 EU"
+    assert sizes["Кепка хлопковая"] == "Единый"
+    assert sizes["Сумка на плечо"] == "Без размера"
+    assert response.json()["estimate"]["total_kzt"] == 4990 + 12990 + 9990 + 3990 + 8990 + 2990
+
+
+def test_two_accessories_of_one_kind_are_retried(client: TestClient, fake_llm: FakeLLM) -> None:
+    item = ids(client)
+    base = [item["Футболка базовая"], item["Брюки карго"]]
+    fake_llm.responses = [
+        capsule([*base, item["Ремень кожаный"], item["Ремень плетёный"]]),
+        capsule([*base, item["Ремень кожаный"], item["Сумка на плечо"]]),
+    ]
+    response = post(client, {**REQUEST, "budget_kzt": 60_000})
+    assert response.status_code == 200, response.text
+    _, messages = fake_llm.calls[1]
+    assert "два аксессуара одного вида" in messages[2].text
 
 
 def test_budget_violation_fails_after_retries_and_refunds(

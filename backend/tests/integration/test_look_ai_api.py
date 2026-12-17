@@ -255,6 +255,31 @@ def test_review_prompt_has_zones_but_no_client_id(client: TestClient, fake_llm: 
     assert waist["fit"] == "tight"
 
 
+def test_review_of_look_with_shoes_and_bag(client: TestClient, fake_llm: FakeLLM) -> None:
+    item = ids(client)
+    look_ids = [item["Футболка базовая"], item["Брюки карго"], item["Кеды кожаные"]]
+    look_ids.append(item["Сумка на плечо"])
+    fake_llm.responses = [ai_review(*look_ids)]
+    body = {
+        **review_body(item),
+        "measurements": {**BODY, "shoe_size_eu": 39},
+        "items": [
+            *review_body(item)["items"],
+            # Капсулу собрали до того, как в мерках появился размер обуви.
+            {"product_id": item["Кеды кожаные"], "size_label": "Ваш размер"},
+            {"product_id": item["Сумка на плечо"], "size_label": "Без размера"},
+        ],
+    }
+    response = post(client, "/looks/review", body)
+    assert response.status_code == 200, response.text
+    items = response.json()["items"]
+    assert [i["return_risk"] for i in items] == ["low", "low", "low", "low"]
+    assert items[2]["size_label"] == "39 EU"
+    _, messages = fake_llm.calls[0]
+    shoes = json.loads(messages[0].text)["items"][2]
+    assert shoes["zones"] == []
+
+
 def test_review_retries_when_item_comment_missing(client: TestClient, fake_llm: FakeLLM) -> None:
     item = ids(client)
     fake_llm.responses = [
