@@ -1,7 +1,8 @@
-// Обувь к образу. В каталоге обуви нет, поэтому на примерке манекен обут в нейтральную
-// пару без бренда, подобранную под вещи: кеды к джинсам и трикотажу, ботинки к пуховику и
-// пальто, балетки к платью и юбке, лоферы к классике. Форму обуви строит shoeMesh.ts по
-// стопе тела. Чистые функции без three.js.
+// Обувь к образу. Если в образе есть пара из каталога, манекен обут в неё: вид — по
+// названию товара, цвет — цвет товара. Иначе на примерке нейтральная пара без бренда,
+// подобранная под вещи: кеды к джинсам и трикотажу, ботинки к пуховику и пальто, балетки
+// к платью и юбке, лоферы к классике. Форму обуви строит shoeMesh.ts по стопе тела.
+// Чистые функции без three.js.
 import type { Category } from '../../types/catalog'
 import { hexToRgb } from './colors'
 
@@ -71,13 +72,55 @@ export function footwearKindFor(garments: readonly FootwearGarment[]): FootwearK
   return 'sneakers'
 }
 
-/** Пара к образу: вид, цвета под светлый или тёмный образ и под пол. */
+/**
+ * Вид пары из каталога по названию: кроссовки и кеды, ботинки и сапоги, лоферы и мужские
+ * туфли, балетки. Женские туфли на каблуке и босоножки показываются открытой парой без
+ * каблука (как балетки): форму каблука сетка стопы не строит.
+ */
+export function catalogShoeKind(title: string, gender: 'female' | 'male'): FootwearKind {
+  if (/кроссовк|кед/i.test(title)) return 'sneakers'
+  if (/ботин|сапог|челси|угг/i.test(title)) return 'boots'
+  if (/лофер|мокасин|дерби|оксфорд/i.test(title)) return 'loafers'
+  if (/туфл/i.test(title) && gender === 'male') return 'loafers'
+  return 'flats'
+}
+
+/** Светлый ли цвет: тогда подошва кроссовок светлая, иначе в тон верха. */
+function isLight(hex: string): boolean {
+  const [r, g, b] = hexToRgb(hex)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6
+}
+
+/** Пара из каталога: форма по виду, цвет верха — цвет товара. */
+function catalogFootwear(shoe: FootwearGarment, gender: 'female' | 'male'): FootwearSpec {
+  const base = neutralFootwear(catalogShoeKind(shoe.title, gender), gender, false)
+  const sole = base.kind === 'sneakers' && isLight(shoe.colorHex) ? '#f8f7f4' : '#24201d'
+  const leather = /кож|спилк|замш/i.test(shoe.title)
+  return {
+    ...base,
+    upperHex: shoe.colorHex,
+    soleHex: sole,
+    upperRoughness: leather ? Math.min(base.upperRoughness, 0.45) : base.upperRoughness,
+  }
+}
+
+/** Пара к образу: из каталога, если она есть в образе, иначе нейтральная под вещи и пол. */
 export function footwearFor(
   garments: readonly FootwearGarment[],
   gender: 'female' | 'male',
 ): FootwearSpec {
-  const kind = footwearKindFor(garments)
-  const dark = isDarkOutfit(garments)
+  const shoe = garments.find((garment) => garment.category === 'shoes')
+  if (shoe) return catalogFootwear(shoe, gender)
+  const clothes = garments.filter((garment) => garment.category !== 'shoes')
+  return neutralFootwear(footwearKindFor(clothes), gender, isDarkOutfit(clothes))
+}
+
+/** Нейтральная пара вида kind под светлый или тёмный образ и под пол. */
+function neutralFootwear(
+  kind: FootwearKind,
+  gender: 'female' | 'male',
+  dark: boolean,
+): FootwearSpec {
   switch (kind) {
     case 'boots':
       return {

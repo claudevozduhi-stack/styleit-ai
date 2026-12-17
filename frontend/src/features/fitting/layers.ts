@@ -1,7 +1,7 @@
 // Несколько вещей на манекене сразу: каждая следующая вещь надевается поверх предыдущих.
 // Верхний слой расширяется там, где нижний слой иначе проступил бы сквозь ткань.
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { mixCreases, type LoftRing } from '../avatar/loft'
 import { outlineRadii } from '../avatar/profile'
 import { mixRadii } from '../avatar/sections'

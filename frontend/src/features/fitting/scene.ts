@@ -1,7 +1,7 @@
 // Сборка сеток сцены примерочной из модели тела и деталей вещи (без three.js, для тестов).
 import { DEFAULT_LOFT, loftMesh, toRing, type MeshData, type Rgb } from '../avatar/loft'
 import type { BodyModel, BodySurface } from '../avatar/sections'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { fabricFor } from './fabric'
 import type { GarmentPart } from './garment'
 import { clearBody, wearOnSurface } from './bodyClearance'

@@ -3,7 +3,7 @@
 // туловища вещи (после отодвигания от тела), поэтому лежат на ткани, а не проходят сквозь
 // неё. Формы общие, без узнаваемого дизайна марок. Чистые функции без three.js.
 import type { MeshData, Rgb } from '../avatar/loft'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { gridMesh } from './collarGrid'
 import { HIGH_COLLAR_TITLE, isCardigan } from './neckline'
 import type { GarmentPart } from './garment'

@@ -1,7 +1,7 @@
 // Ткани: свойства материала, карты рельефа и шероховатости.
 // Основные карты — фотосканы тканей Poly Haven (CC0), собранные tools/build_fabric_textures.py.
 // Пока они грузятся (или если недоступны), рельеф рисуется процедурно, кодом.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 
 /** Ткань: трикотаж, гладкая ткань, деним (диагональная саржа), шерсть или кожа. */
 export type FabricKind = 'knit' | 'woven' | 'denim' | 'wool' | 'leather'

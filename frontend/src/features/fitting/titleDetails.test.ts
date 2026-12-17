@@ -1,6 +1,6 @@
 // Тесты деталей по названию: застёжки, карманы, резинка, манжеты и полосы товаров каталога.
 import { describe, expect, it } from 'vitest'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { titleDetailsFor, type Closure, type PocketKind } from './titleDetails'
 
 describe('застёжка и карманы', () => {

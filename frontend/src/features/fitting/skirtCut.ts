@@ -6,7 +6,7 @@
 import { gridNormals, smoothNormalsVertically } from '../avatar/loftGrid'
 import { partRows, type MeshData } from '../avatar/loft'
 import type { Landmarks } from '../avatar/sections'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { columnPaths } from './quilting'
 import {
   PLEAT_DEPTH_CM,

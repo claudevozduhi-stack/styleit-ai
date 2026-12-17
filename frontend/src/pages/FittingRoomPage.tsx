@@ -12,11 +12,11 @@ import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
 import type { ColorMode } from '../features/fitting/garment'
-import type { SceneGarment } from '../features/fitting/layers'
+import { splitOutfit, type SceneOutfit } from '../features/fitting/accessories/outfitParts'
 import { loadFittingScene, usePreloadFittingRoom } from '../features/fitting/preload'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
 import type { SizeOption } from '../types/analysis'
-import type { Product } from '../types/catalog'
+import { isAccessory, type Product } from '../types/catalog'
 
 const FittingScene = lazy(loadFittingScene)
 
@@ -61,19 +61,22 @@ export function FittingRoomPage() {
     enabled: Boolean(measurements && product),
   })
   const selected = picked ?? query.data?.recommended
-  // Один массив на выбранный размер, чтобы 3D-сетка не пересчитывалась при каждом рендере.
-  const garments = useMemo<SceneGarment[]>(
+  // Один образ на выбранный размер, чтобы 3D-сетка не пересчитывалась при каждом рендере.
+  // Одежда надевается на манекен, обувь заменяет нейтральную пару, аксессуар — поверх белья.
+  const scene = useMemo<SceneOutfit>(
     () =>
-      product && selected
-        ? [
-            {
-              category: product.category,
-              colorHex: product.color_hex,
-              option: selected,
-              title: product.title,
-            },
-          ]
-        : [],
+      splitOutfit(
+        product && selected
+          ? [
+              {
+                category: product.category,
+                colorHex: product.color_hex,
+                option: selected,
+                title: product.title,
+              },
+            ]
+          : [],
+      ),
     [product, selected],
   )
 
@@ -99,11 +102,13 @@ export function FittingRoomPage() {
 
   const recommendation = query.data
   const chosen = selected ?? recommendation.recommended
+  const accessory = isAccessory(product.category)
   return (
     <section className="space-y-12">
       <PageHeader eyebrow={`3D-примерка · ${product.brand}`} title={`Примерка: ${product.title}`}>
         <p>
-          Рекомендуем <strong className="text-ink">{recommendation.recommended.size_label}</strong>.{' '}
+          {accessory ? 'Размер: ' : 'Рекомендуем '}
+          <strong className="text-ink">{recommendation.recommended.size_label}</strong>.{' '}
           {recommendation.note}
         </p>
       </PageHeader>
@@ -112,7 +117,9 @@ export function FittingRoomPage() {
           <Suspense fallback={<p className="p-6 text-sm text-stone">Загружаем 3D…</p>}>
             <FittingScene
               measurements={measurements}
-              garments={garments}
+              garments={scene.garments}
+              shoe={scene.shoe}
+              accessories={scene.accessories}
               colorMode={colorMode}
               skinTone={skinTone}
               hair={hair}
@@ -122,14 +129,22 @@ export function FittingRoomPage() {
           <LocationSwitch location={location} onChange={setLocation} />
           <SkinToneSwitch tone={skinTone} onChange={setSkinTone} />
         </div>
-        <FitPanel
-          options={recommendation.options}
-          recommendedLabel={recommendation.recommended.size_label}
-          selected={chosen}
-          onSelect={setPicked}
-          colorMode={colorMode}
-          onColorModeChange={setColorMode}
-        />
+        {accessory ? (
+          // У обуви и аксессуаров нет посадки по размерной сетке: переключать нечего.
+          <p className="text-sm leading-relaxed text-stone">
+            Обувь и аксессуары показаны на фигуре в цвете товара. Посадку по зонам считаем только
+            для одежды.
+          </p>
+        ) : (
+          <FitPanel
+            options={recommendation.options}
+            recommendedLabel={recommendation.recommended.size_label}
+            selected={chosen}
+            onSelect={setPicked}
+            colorMode={colorMode}
+            onColorModeChange={setColorMode}
+          />
+        )}
       </div>
       <p className="text-xs text-stone">
         3D-фигура построена только из ваших мерок прямо в браузере. Вращайте её пальцем или мышью.

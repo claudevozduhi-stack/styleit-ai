@@ -1,7 +1,7 @@
 // Длина вещи по названию товара: мини, миди и макси у юбок и платьев, укороченная футболка,
 // длинная парка или пальто, бомбер до бёдер, укороченные брюки и кюлоты до середины икры. Меняет только высоту низа: запас по зонам из размерной сетки
 // остаётся тем же, поэтому честность размера не страдает. Чистые функции без three.js.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { Landmarks } from '../avatar/sections'
 import type { GarmentSpec } from './garment'
 

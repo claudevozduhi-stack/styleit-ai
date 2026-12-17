@@ -14,7 +14,7 @@ import { useHairLook } from '../features/fitting/useHairLook'
 import { useSkinTone } from '../features/fitting/useSkinTone'
 import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
-import type { SceneGarment } from '../features/fitting/layers'
+import { splitOutfit, type OutfitPiece } from '../features/fitting/accessories/outfitParts'
 import { loadFittingScene, usePreloadFittingRoom } from '../features/fitting/preload'
 import type { LookAiInput } from '../features/look-ai/context'
 import { LookReviewPanel } from '../features/look-ai/LookReviewPanel'
@@ -77,7 +77,7 @@ function useOutfitSizes(outfit: Outfit | undefined, measurements: Measurements |
 function useLookAiInput(
   measurements: Measurements | null,
   outfit: Outfit | undefined,
-  garments: SceneGarment[],
+  pieces: OutfitPiece[],
 ): LookAiInput | null {
   const [saved] = useState(() => ({
     capsule: loadCapsule(),
@@ -85,10 +85,10 @@ function useLookAiInput(
     colorType: loadColorType(),
   }))
   return useMemo(() => {
-    if (!measurements || !outfit || !saved.capsule || garments.length === 0) return null
-    const sizes = garments.map((garment) => garment.option)
+    if (!measurements || !outfit || !saved.capsule || pieces.length === 0) return null
+    const sizes = pieces.map((piece) => piece.option)
     return { ...saved, capsule: saved.capsule, measurements, outfit, sizes }
-  }, [measurements, outfit, saved, garments])
+  }, [measurements, outfit, saved, pieces])
 }
 
 /**
@@ -122,8 +122,8 @@ function LookView({ outfitId }: { outfitId: string }) {
     window.scrollTo(0, 0)
   }, [outfitId])
 
-  // Вещи уже отсортированы по слоям: низ или платье, верх, верхняя одежда.
-  const garments = useMemo<SceneGarment[]>(() => {
+  // Вещи уже отсортированы по слоям: низ или платье, верх, верхняя одежда, дополнения.
+  const pieces = useMemo<OutfitPiece[]>(() => {
     if (!outfit || !sizes.data) return []
     const recommendations = sizes.data
     return outfit.items.map((item, index) => ({
@@ -133,7 +133,8 @@ function LookView({ outfitId }: { outfitId: string }) {
       option: picked[item.product.id] ?? (recommendations[index] as SizeRecommendation).recommended,
     }))
   }, [outfit, sizes.data, picked])
-  const aiInput = useLookAiInput(measurements, outfit, garments)
+  const scene = useMemo(() => splitOutfit(pieces), [pieces])
+  const aiInput = useLookAiInput(measurements, outfit, pieces)
 
   /** Сохраняет замену в капсуле и открывает страницу образа с новой вещью. */
   function applyChoice(oldId: number, option: ReplacementOption, scope: ReplaceScope) {
@@ -179,7 +180,9 @@ function LookView({ outfitId }: { outfitId: string }) {
             <Suspense fallback={<p className="p-6 text-sm text-stone">Загружаем 3D…</p>}>
               <FittingScene
                 measurements={measurements}
-                garments={garments}
+                garments={scene.garments}
+                shoe={scene.shoe}
+                accessories={scene.accessories}
                 colorMode={colorMode}
                 skinTone={skinTone}
                 hair={hair}
@@ -204,13 +207,13 @@ function LookView({ outfitId }: { outfitId: string }) {
                     label={`Размер: ${item.product.title}`}
                     options={recommendation.options}
                     recommendedLabel={recommendation.recommended.size_label}
-                    selected={garments[index]?.option ?? recommendation.recommended}
+                    selected={pieces[index]?.option ?? recommendation.recommended}
                     onSelect={(option) =>
                       setPicked((current) => ({ ...current, [item.product.id]: option }))
                     }
                   />
                   <TightWarning
-                    selected={garments[index]?.option ?? recommendation.recommended}
+                    selected={pieces[index]?.option ?? recommendation.recommended}
                     options={recommendation.options}
                   />
                   {aiInput && (
@@ -237,7 +240,7 @@ function LookView({ outfitId }: { outfitId: string }) {
       </ul>
       <p className="text-xs text-stone">
         3D-фигура построена только из ваших мерок прямо в браузере. Вещи надеты слоями: низ, верх,
-        верхняя одежда. Вращайте фигуру пальцем или мышью.
+        верхняя одежда, поверх — обувь и аксессуары. Вращайте фигуру пальцем или мышью.
       </p>
     </section>
   )

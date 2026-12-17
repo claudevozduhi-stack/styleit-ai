@@ -4,13 +4,17 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { Measurements } from '../../types/body'
 import type { Product } from '../../types/catalog'
-import type { SceneGarment } from '../fitting/layers'
-import { thumbnailGarment, thumbnailKey, thumbnailMeasurements } from './thumbnailGarment'
+import {
+  thumbnailKey,
+  thumbnailMeasurements,
+  thumbnailSubject,
+  type ThumbnailSubject,
+} from './thumbnailGarment'
 
-/** Что нарисовать: вещь, фигура и ключ кэша. */
+/** Что нарисовать: вещь или аксессуар, фигура и ключ кэша. */
 export interface ThumbnailJob {
   key: string
-  garment: SceneGarment
+  subject: ThumbnailSubject
   measurements: Measurements
 }
 
@@ -123,11 +127,9 @@ export function useGarmentThumbnail(product: Product): string | null {
   const { id, gender, category, color_hex: colorHex, title } = product
   const key = thumbnailKey(id)
   useEffect(() => {
-    requestThumbnail({
-      key,
-      measurements: thumbnailMeasurements({ gender }),
-      garment: thumbnailGarment({ category, color_hex: colorHex, title }),
-    })
+    const subject = thumbnailSubject({ category, color_hex: colorHex, title })
+    if (!subject) return
+    requestThumbnail({ key, measurements: thumbnailMeasurements({ gender }), subject })
   }, [key, gender, category, colorHex, title])
   return useSyncExternalStore(subscribeThumbnails, () => thumbnailUrl(key))
 }

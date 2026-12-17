@@ -23,6 +23,10 @@ import { underwearDistance } from '../avatar/underwear'
 import { buildBodyModel, type BodyModel } from '../avatar/sections'
 import { Hair } from './HairMeshes'
 import type { HairLook } from './useHairLook'
+import { Accessories } from './AccessoryMeshes'
+import { accessoryCasters, type SceneAccessory } from './accessories/accessories'
+import { buildSceneAccessories } from './accessories/sceneAccessories'
+import type { FootwearGarment } from './footwear'
 import { SkinMesh } from './HumanMeshes'
 import { Shoes } from './ShoeMeshes'
 import { shoeCasters, useSceneShoes } from './sceneShoes'
@@ -53,6 +57,10 @@ export interface FittingSceneProps {
   measurements: Measurements
   /** Вещи снизу вверх по слоям: низ или платье, верх, верхняя одежда. */
   garments: SceneGarment[]
+  /** Пара обуви из каталога; нет — нейтральная пара под вещи. */
+  shoe?: FootwearGarment | null
+  /** Головной убор, сумка, платок и ремень поверх одежды. */
+  accessories?: SceneAccessory[]
   colorMode: ColorMode
   /** Тон кожи. */
   skinTone: SkinTone
@@ -211,8 +219,13 @@ function sceneBody(measurements: Measurements, model: HumanModel | undefined): S
  * Сцена: свет, пол с мягкой тенью, человек, вещи и вращение камеры пальцем или мышью.
  * Стопы стоят прямо на полу.
  */
+/** Пустой список аксессуаров: один на все рендеры, чтобы сетки не пересчитывались. */
+const NO_ACCESSORIES: SceneAccessory[] = []
+
 export default function FittingScene(props: FittingSceneProps) {
   const { measurements, garments, colorMode, skinTone, location, hair } = props
+  const shoe = props.shoe ?? null
+  const accessories = props.accessories ?? NO_ACCESSORIES
   const place = useLocationPlace(location)
   const human = useQuery(humanModelQuery())
   const {
@@ -220,34 +233,46 @@ export default function FittingScene(props: FittingSceneProps) {
     bodyData: bareBody,
     fitted,
   } = useMemo(() => sceneBody(measurements, human.data), [measurements, human.data])
+  // Детали вещей после наслоения: по ним же ложатся аксессуары.
+  const outfit = useMemo(() => {
+    const parts = buildOutfit(body, garments, colorMode)
+    const data = outfitSceneData(
+      body,
+      parts.map((garmentParts, index) => {
+        const garment = garments[index] as SceneGarment
+        return { parts: garmentParts, category: garment.category, title: garment.title }
+      }),
+    )
+    return { parts, data }
+  }, [body, garments, colorMode])
   // Тень под подолом, манжетами и низом штанин ложится на тело и нижние слои.
   const { bodyData, garments: garmentData } = useMemo(
-    () =>
-      shadeOutfitUnderHems(
-        bareBody,
-        outfitSceneData(
-          body,
-          buildOutfit(body, garments, colorMode).map((parts, index) => {
-            const garment = garments[index] as SceneGarment
-            return { parts, category: garment.category, title: garment.title }
-          }),
-        ),
-      ),
-    [body, bareBody, garments, colorMode],
+    () => shadeOutfitUnderHems(bareBody, outfit.data),
+    [bareBody, outfit],
   )
-  // Обувь к образу: стопы манекена не босые.
-  const shoes = useSceneShoes(body, garments, measurements.gender)
+  // Обувь к образу: пара из каталога или нейтральная, стопы манекена не босые.
+  const shoes = useSceneShoes(body, garments, shoe, measurements.gender)
+  // Причёска огибает одежду и аксессуары на туловище, головной убор — причёску.
+  const dressed = useMemo(
+    () =>
+      buildSceneAccessories({
+        body,
+        garments,
+        parts: outfit.parts,
+        data: outfit.data,
+        accessories,
+        head: human.data && fitted ? { model: human.data, fitted, style: hair.style } : null,
+      }),
+    [body, garments, outfit, accessories, human.data, fitted, hair.style],
+  )
   const casters = useMemo(
-    () => [...bodyData, ...garmentData.flatMap((data) => data.meshes), ...shoeCasters(shoes)],
-    [bodyData, garmentData, shoes],
-  )
-  // Волосы огибают надетые вещи (основные детали и воротники), а не уходят под них.
-  const hairObstacles = useMemo(
-    () =>
-      garmentData.flatMap((data) =>
-        [...data.meshes, ...data.collars].map((mesh) => mesh.positions),
-      ),
-    [garmentData],
+    () => [
+      ...bodyData,
+      ...garmentData.flatMap((data) => data.meshes),
+      ...shoeCasters(shoes),
+      ...accessoryCasters(dressed.accessories),
+    ],
+    [bodyData, garmentData, shoes, dressed],
   )
   const look = SKIN_TONES[skinTone]
   const heightM = body.heightCm * CM_TO_M
@@ -289,15 +314,7 @@ export default function FittingScene(props: FittingSceneProps) {
           <SkinMesh key={`body-${index}`} data={data} look={look} />
         ))}
         <Shoes shoes={shoes} />
-        {human.data && fitted && (
-          <Hair
-            model={human.data}
-            fitted={fitted}
-            style={hair.style}
-            color={hair.color ?? look.hair}
-            obstacles={hairObstacles}
-          />
-        )}
+        <Hair meshes={dressed.hair} styleId={hair.style.id} color={hair.color ?? look.hair} />
         {garmentData.map((data, index) => (
           <GarmentGroup
             key={`garment-${index}`}
@@ -306,6 +323,7 @@ export default function FittingScene(props: FittingSceneProps) {
             colorMode={colorMode}
           />
         ))}
+        <Accessories items={dressed.accessories} />
       </group>
       <CameraControls targetY={centerY} />
     </Canvas>

@@ -3,6 +3,7 @@ import { Box, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Swatch } from '../../components/Swatch'
 import type { Confidence, LookItem } from '../../types/analysis'
+import { isAccessory } from '../../types/catalog'
 import { GarmentThumbnail } from './GarmentThumbnail'
 import { formatKzt } from './labels'
 
@@ -67,12 +68,19 @@ export function ItemCard({ item }: { item: LookItem }) {
           <Swatch color={product.color_hex} label={product.color_name} size="sm" />
           {product.color_name} · {product.store}
         </p>
-        <p className="text-sm">
-          Размер <strong>{item.recommended_size}</strong> —{' '}
-          <span className={item.size_confidence === 'high' ? 'text-ink' : 'text-stone'}>
-            {CONFIDENCE_LABELS[item.size_confidence]}
-          </span>
-        </p>
+        {isAccessory(product.category) ? (
+          // У обуви и аксессуаров нет посадки по сетке: только подпись размера.
+          <p className="text-sm">
+            Размер: <strong>{item.recommended_size}</strong>
+          </p>
+        ) : (
+          <p className="text-sm">
+            Размер <strong>{item.recommended_size}</strong> —{' '}
+            <span className={item.size_confidence === 'high' ? 'text-ink' : 'text-stone'}>
+              {CONFIDENCE_LABELS[item.size_confidence]}
+            </span>
+          </p>
+        )}
         {item.size_confidence !== 'high' && <p className="text-xs text-stone">{item.size_note}</p>}
         <a
           href={product.product_url}

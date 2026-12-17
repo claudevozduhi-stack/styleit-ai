@@ -3,7 +3,7 @@
 // двубортный пиджак, бомбер до бёдер, брюки клёш, баллоны, укороченные и кюлоты.
 import { describe, expect, it } from 'vitest'
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { buildBodyModel } from '../avatar/sections'
 import { collarKindFor } from './collars'
 import { buildGarment, type GarmentPart } from './garment'

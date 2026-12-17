@@ -2,7 +2,7 @@
 // рукавов (на широких лямках), джемпер «с короткими рукавами» — рукав до середины плеча.
 // Меняет только низ рукава (или убирает рукава): запас по зонам из размерной сетки тот же.
 // Чистые функции без three.js.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { GarmentSpec } from './garment'
 
 /** Рукав, названный в товаре. */

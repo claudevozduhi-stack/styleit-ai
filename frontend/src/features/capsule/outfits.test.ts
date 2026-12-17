@@ -130,3 +130,35 @@ describe('rankOutfits', () => {
     expect(bestOutfits(capsule, [], 2)).toHaveLength(2)
   })
 })
+
+describe('обувь, головные уборы и аксессуары в образе', () => {
+  const shoes = item(6, 'shoes', '#ffffff')
+  const hat = item(7, 'hat', '#6f4e37')
+  const bag = item(8, 'bag', '#111111')
+  const belt = item(9, 'belt', '#6f4e37')
+  const scarf = item(10, 'scarf', '#1f2a44')
+  const secondBelt = item(11, 'belt', '#111111')
+
+  it('допускает пару обуви, головной убор и два аксессуара разного вида', () => {
+    expect(isValidOutfit([tshirt, jeans, shoes, hat, bag, belt])).toBe(true)
+    expect(isValidOutfit([dress, scarf, bag])).toBe(true)
+  })
+
+  it('не допускает третий аксессуар, два ремня и образ из одних аксессуаров', () => {
+    expect(isValidOutfit([tshirt, jeans, bag, belt, scarf])).toBe(false)
+    expect(isValidOutfit([tshirt, jeans, belt, secondBelt])).toBe(false)
+    expect(isValidOutfit([shoes, hat, bag])).toBe(false)
+  })
+
+  it('код добавляет к сочетаниям пару обуви, но не перебирает аксессуары', () => {
+    const combos = combineOutfits([tshirt, jeans, shoes, hat, bag])
+    expect(combos.map((combo) => combo.map((entry) => entry.product.id).sort())).toEqual([
+      [1, 2],
+      [1, 2, 6],
+    ])
+  })
+
+  it('называет образ по категориям: одежда первой, дополнения после', () => {
+    expect(outfitTitle([bag, shoes, jeans, tshirt])).toBe('Футболка, джинсы, обувь и сумка')
+  })
+})

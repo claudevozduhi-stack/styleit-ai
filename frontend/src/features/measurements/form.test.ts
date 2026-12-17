@@ -9,6 +9,7 @@ const filled = {
   hipsCm: '96',
   shouldersCm: '',
   inseamCm: '',
+  shoeSizeEu: '',
 }
 
 describe('validateForm', () => {
@@ -30,6 +31,17 @@ describe('validateForm', () => {
     const result = validateForm('male', { ...filled, heightCm: '', chestCm: '999' })
     expect(result).toEqual({
       errors: { heightCm: 'Заполните это поле', chestCm: 'Введите число от 50 до 200' },
+    })
+  })
+
+  it('принимает размер обуви с половинкой и отклоняет дробный', () => {
+    const half = validateForm('female', { ...filled, shoeSizeEu: '38,5' })
+    expect(half).toEqual({
+      measurements: expect.objectContaining({ shoeSizeEu: 38.5 }) as unknown,
+    })
+    const odd = validateForm('female', { ...filled, shoeSizeEu: '38.3' })
+    expect(odd).toEqual({
+      errors: { shoeSizeEu: 'Размер обуви — целый или с половинкой, например 38,5' },
     })
   })
 })

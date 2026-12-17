@@ -18,6 +18,7 @@ export interface MeasurementsApi {
   hips_cm: number
   shoulders_cm?: number
   inseam_cm?: number
+  shoe_size_eu?: number
 }
 
 /** Запрос цветотипа. Подтон не передаём: сервер оценивает его по волосам и глазам. */

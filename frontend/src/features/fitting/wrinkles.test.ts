@@ -1,7 +1,7 @@
 // Тесты заломов: где ткань мнётся, с какой стороны и как на это влияют натяжение и ткань.
 import { describe, expect, it } from 'vitest'
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { applyCreases, creaseWave } from '../avatar/creaseWave'
 import { creaseReach, type LoftRing } from '../avatar/loft'
 import { buildBodyModel } from '../avatar/sections'
