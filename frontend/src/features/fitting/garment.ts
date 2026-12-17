@@ -1,7 +1,7 @@
 // Одежда как смещение поверхности манекена наружу на запас из размерной сетки.
 // Запас в зоне = (середина диапазона размера − мерка тела) + базовый запас фасона.
 // Поэтому больший размер на экране сидит свободнее, а меньший — плотнее, как в жизни.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { BodyZone, Fit, SizeOption } from '../../types/analysis'
 import { mixRgb, toRing, type LoftRing, type Rgb } from '../avatar/loft'
 import {

@@ -60,7 +60,7 @@ export function isValidMeasurements(value: unknown): value is Measurements {
   if (m.gender !== 'female' && m.gender !== 'male') return false
   const required = ['heightCm', 'weightKg', 'chestCm', 'waistCm', 'hipsCm'] as const
   if (!required.every((key) => inRange(m[key], MEASUREMENT_LIMITS[key]))) return false
-  const optional = ['shouldersCm', 'inseamCm'] as const
+  const optional = ['shouldersCm', 'inseamCm', 'shoeSizeEu'] as const
   return optional.every((key) => m[key] === undefined || inRange(m[key], MEASUREMENT_LIMITS[key]))
 }
 

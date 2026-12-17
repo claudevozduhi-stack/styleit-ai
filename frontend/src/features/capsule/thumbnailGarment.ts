@@ -4,7 +4,8 @@
 import type { MeshData } from '../avatar/loft'
 import type { SizeOption } from '../../types/analysis'
 import type { BodyGender, Measurements } from '../../types/body'
-import type { Product } from '../../types/catalog'
+import { isAccessory, type Product } from '../../types/catalog'
+import type { SceneAccessory } from '../fitting/accessories/accessories'
 import type { SceneGarment } from '../fitting/layers'
 import type { GarmentSceneData } from '../fitting/scene'
 
@@ -29,16 +30,32 @@ export function thumbnailMeasurements(product: Pick<Product, 'gender'>): Measure
   return STANDARD_FIGURES[product.gender === 'male' ? 'male' : 'female']
 }
 
-/** Вещь для 3D-сцены в цветах товара и нейтральном размере. */
+/**
+ * Что рисовать на миниатюре: одежду в цветах товара и нейтральном размере или аксессуар.
+ * Обувь без скана стоп не строится — у неё миниатюры нет (null), карточка остаётся цветной.
+ */
+export type ThumbnailSubject =
+  { kind: 'garment'; garment: SceneGarment } | { kind: 'accessory'; accessory: SceneAccessory }
+
+/** Предмет миниатюры для товара; null — миниатюры у товара нет. */
+export function thumbnailSubject(
+  product: Pick<Product, 'category' | 'color_hex' | 'title'>,
+): ThumbnailSubject | null {
+  const { category, color_hex: colorHex, title } = product
+  if (!isAccessory(category)) {
+    return { kind: 'garment', garment: { category, colorHex, title, option: NEUTRAL_SIZE } }
+  }
+  if (category === 'shoes') return null
+  return { kind: 'accessory', accessory: { category, colorHex, title } }
+}
+
+/** Одежда для 3D-сцены в цветах товара и нейтральном размере. */
 export function thumbnailGarment(
   product: Pick<Product, 'category' | 'color_hex' | 'title'>,
 ): SceneGarment {
-  return {
-    category: product.category,
-    colorHex: product.color_hex,
-    title: product.title,
-    option: NEUTRAL_SIZE,
-  }
+  const subject = thumbnailSubject(product)
+  if (subject?.kind !== 'garment') throw new RangeError(`${product.category} — не одежда`)
+  return subject.garment
 }
 
 /** Ключ кэша миниатюры: вещь одинакова для всех, поэтому достаточно ID товара. */
@@ -54,7 +71,11 @@ export interface Bounds {
 
 /** Габариты всех сеток вещи (ткань, воротники, подгибы, подкладка); null — сеток нет. */
 export function garmentBounds(data: GarmentSceneData): Bounds | null {
-  const meshes: MeshData[] = [...data.meshes, ...data.collars, ...data.facings, ...data.linings]
+  return meshBounds([...data.meshes, ...data.collars, ...data.facings, ...data.linings])
+}
+
+/** Габариты набора сеток; null — сеток нет. */
+export function meshBounds(meshes: readonly MeshData[]): Bounds | null {
   const min: [number, number, number] = [Infinity, Infinity, Infinity]
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
   for (const mesh of meshes) {

@@ -16,7 +16,7 @@ class Gender(StrEnum):
 
 
 class Category(StrEnum):
-    """Категория одежды. Определяет зоны посадки и 3D-форму вещи."""
+    """Категория товара. Определяет зоны посадки, место в образе и 3D-форму вещи."""
 
     TSHIRT = "tshirt"
     SHIRT = "shirt"
@@ -26,6 +26,11 @@ class Category(StrEnum):
     JEANS = "jeans"
     SKIRT = "skirt"
     DRESS = "dress"
+    SHOES = "shoes"
+    HAT = "hat"
+    BAG = "bag"
+    SCARF = "scarf"
+    BELT = "belt"
 
 
 class Style(StrEnum):
@@ -50,12 +55,15 @@ class Occasion(StrEnum):
 
 
 class Slot(StrEnum):
-    """Место вещи в образе: верх, низ, платье или верхняя одежда."""
+    """Место вещи в образе: одежда (верх, низ, платье, верхняя одежда) и дополнения к ней."""
 
     TOP = "top"
     BOTTOM = "bottom"
     DRESS = "dress"
     OUTER = "outer"
+    SHOES = "shoes"
+    HEADWEAR = "headwear"
+    ACCESSORY = "accessory"
 
 
 class Season(StrEnum):
@@ -115,8 +123,13 @@ CATEGORY_ZONES: dict[Category, tuple[BodyZone, ...]] = {
     Category.DRESS: (BodyZone.CHEST, BodyZone.WAIST, BodyZone.HIPS),
 }
 
+# Одежда подбирается по размерной сетке бренда. Обувь, головные уборы и аксессуары
+# размерной сетки по обхватам не имеют: их размер описывает services/free_size.py.
+CHART_SIZED_CATEGORIES: frozenset[Category] = frozenset(CATEGORY_ZONES)
 
-# Место каждой категории в образе. Образ = верх + низ или платье, плюс по желанию верхняя одежда.
+
+# Место каждой категории в образе. Образ = верх + низ или платье, плюс по желанию верхняя
+# одежда, обувь, головной убор и до двух аксессуаров.
 CATEGORY_SLOT: dict[Category, Slot] = {
     Category.TSHIRT: Slot.TOP,
     Category.SHIRT: Slot.TOP,
@@ -126,4 +139,9 @@ CATEGORY_SLOT: dict[Category, Slot] = {
     Category.JEANS: Slot.BOTTOM,
     Category.SKIRT: Slot.BOTTOM,
     Category.DRESS: Slot.DRESS,
+    Category.SHOES: Slot.SHOES,
+    Category.HAT: Slot.HEADWEAR,
+    Category.BAG: Slot.ACCESSORY,
+    Category.SCARF: Slot.ACCESSORY,
+    Category.BELT: Slot.ACCESSORY,
 }

@@ -3,7 +3,7 @@
 // детали узнаются по словам в названии, как ткань и рисунок. Формы деталей общие, без
 // узнаваемого дизайна марок: вместо фирменных «трёх полосок» рисуется одна полоса.
 import type { Rgb } from '../avatar/loft'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { isCardigan } from './neckline'
 
 /**

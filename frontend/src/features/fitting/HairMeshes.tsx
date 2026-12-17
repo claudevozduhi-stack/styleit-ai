@@ -1,11 +1,7 @@
 // Волосы 3D-фигуры в сцене: сетки причёски (avatar/hairMesh.ts) с материалом волос.
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, Color, DoubleSide } from 'three'
-import type { FittedHuman } from '../avatar/humanFit'
-import type { HumanModel } from '../avatar/humanModel'
 import type { HairMeshData } from '../avatar/hairGrid'
-import { hairMeshes } from '../avatar/hairMesh'
-import type { HairStyle } from '../avatar/hairStyles'
 import { HAIR_PROGRAM_KEY, patchHairShader } from './hairShader'
 
 /** Геометрия волос: оттенки прядей — цвета вершин, направление прядей — tangent. */
@@ -55,25 +51,20 @@ function HairMesh({ data, color }: { data: HairMeshData; color: string }) {
 }
 
 interface HairProps {
-  model: HumanModel
-  fitted: FittedHuman
-  style: HairStyle
+  /** Сетки причёски (avatar/hairMesh.ts), построенные с учётом одежды и аксессуаров. */
+  meshes: HairMeshData[]
+  /** Причёска: по ней меняются ключи сеток. */
+  styleId: string
   /** Цвет волос (sRGB HEX). */
   color: string
-  /** Вершины надетых вещей (см): пряди ложатся поверх одежды. */
-  obstacles: Float32Array[]
 }
 
-/** Причёска на подогнанном теле; пересчитывается только при смене тела, причёски или вещей. */
-export function Hair({ model, fitted, style, color, obstacles }: HairProps) {
-  const meshes = useMemo(
-    () => hairMeshes(model, fitted, style, obstacles),
-    [model, fitted, style, obstacles],
-  )
+/** Причёска на подогнанном теле. */
+export function Hair({ meshes, styleId, color }: HairProps) {
   return (
     <>
       {meshes.map((data, index) => (
-        <HairMesh key={`${style.id}-${index}`} data={data} color={color} />
+        <HairMesh key={`${styleId}-${index}`} data={data} color={color} />
       ))}
     </>
   )

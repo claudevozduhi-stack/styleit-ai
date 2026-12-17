@@ -17,7 +17,7 @@ def copy_fixture(tmp_path: Path) -> Path:
 def test_fixture_catalog_is_valid() -> None:
     parsed = parse_catalog(FIXTURE_DATA)
     assert parsed.errors == []
-    assert len(parsed.products) == 4
+    assert len(parsed.products) == 9
     assert parsed.products[0].color_hex == "#ffffff"
 
 
@@ -26,12 +26,12 @@ def test_bad_hex_and_unknown_category_are_reported_with_line(tmp_path: Path) -> 
     products = data / "catalog" / "products.csv"
     with products.open("a", encoding="utf-8") as file:
         file.write(
-            "Тестовый магазин,Тест,Шляпа,hat,unisex,1000,красный,red,casual,all,"
+            "Тестовый магазин,Тест,Перчатки,gloves,unisex,1000,красный,red,casual,all,"
             "https://example.com/p/9,2026-11-24\n"
         )
     errors = parse_catalog(data).errors
-    assert any("products.csv:6: category" in error for error in errors)
-    assert any("products.csv:6: color_hex" in error for error in errors)
+    assert any("products.csv:11: category" in error for error in errors)
+    assert any("products.csv:11: color_hex" in error for error in errors)
 
 
 def test_product_without_size_chart_is_rejected(tmp_path: Path) -> None:
@@ -43,6 +43,21 @@ def test_product_without_size_chart_is_rejected(tmp_path: Path) -> None:
         )
     errors = parse_catalog(data).errors
     assert any("нет размерной сетки" in error for error in errors)
+
+
+def test_accessories_need_no_size_chart() -> None:
+    parsed = parse_catalog(FIXTURE_DATA)
+    categories = {product.category.value for product in parsed.products}
+    assert {"shoes", "hat", "bag", "belt"} <= categories
+    assert not any("нет размерной сетки" in error for error in parsed.errors)
+
+
+def test_size_chart_for_shoes_is_rejected(tmp_path: Path) -> None:
+    data = copy_fixture(tmp_path)
+    with (data / "size_charts" / "size_charts.csv").open("a", encoding="utf-8") as file:
+        file.write("Тестовый магазин,Тест,shoes,unisex,38,1,,,,,,,,\n")
+    errors = parse_catalog(data).errors
+    assert any("нет размерной сетки по обхватам" in error for error in errors)
 
 
 def test_half_filled_range_is_rejected(tmp_path: Path) -> None:

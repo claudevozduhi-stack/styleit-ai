@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import type { MeshData } from '../avatar/loft'
 import type { BodyModel } from '../avatar/sections'
-import { footwearFor, type FootwearSpec } from './footwear'
+import { footwearFor, type FootwearGarment, type FootwearSpec } from './footwear'
 import type { SceneGarment } from './layers'
 import { shoeMeshes, type ShoeMeshes } from './shoeMesh'
 
@@ -13,23 +13,25 @@ export interface SceneShoes {
   shoes: ShoeMeshes[]
 }
 
-/** Пара обуви к образу: пересчитывается только при смене тела или вещей. */
+/**
+ * Пара обуви к образу: пара из каталога (shoe) или нейтральная под одежду. Пересчитывается
+ * только при смене тела, вещей или пары.
+ */
 export function useSceneShoes(
   body: BodyModel,
   garments: readonly SceneGarment[],
+  shoe: FootwearGarment | null,
   gender: 'female' | 'male',
 ): SceneShoes {
   return useMemo(() => {
-    const spec = footwearFor(
-      garments.map((garment) => ({
-        category: garment.category,
-        title: garment.title ?? '',
-        colorHex: garment.colorHex,
-      })),
-      gender,
-    )
+    const items: FootwearGarment[] = garments.map((garment) => ({
+      category: garment.category,
+      title: garment.title ?? '',
+      colorHex: garment.colorHex,
+    }))
+    const spec = footwearFor(shoe ? [...items, shoe] : items, gender)
     return { spec, shoes: shoeMeshes(body, spec) }
-  }, [body, garments, gender])
+  }, [body, garments, shoe, gender])
 }
 
 /** Все сетки пары: для тени на полу. */

@@ -6,7 +6,7 @@
 import { loftMesh, toRing, type MeshData, type Rgb } from '../avatar/loft'
 import { PART } from '../avatar/humanModel'
 import type { BodyModel, BodySurface } from '../avatar/sections'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { gridMesh } from './collarGrid'
 import type { GarmentPart } from './garment'
 import { sleeveLengthFor } from './sleeves'

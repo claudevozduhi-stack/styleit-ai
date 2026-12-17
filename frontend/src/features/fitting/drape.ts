@@ -3,7 +3,7 @@
 // и собираются в редкие широкие складки, тогда как трикотаж мягко опадает.
 // Модуль только считает числа для колец деталей (LoftRing.sag, складки, клёш);
 // смещение вершин сетки делает avatar/loftGrid.ts. Чистые функции без three.js.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { LoftRing } from '../avatar/loft'
 import type { FabricKind } from './fabric'
 import type { GarmentPart } from './garment'

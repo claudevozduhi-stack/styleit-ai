@@ -5,7 +5,7 @@
 // Чистые функции без three.js.
 import { gridNormals, smoothNormalsVertically } from '../avatar/loftGrid'
 import { partRows, type MeshData } from '../avatar/loft'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { columnPaths } from './quilting'
 import type { GarmentSpec } from './garment'
 import { collarKindFor, type CollarKind } from './collars'

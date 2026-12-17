@@ -28,7 +28,18 @@ export const FIELDS: FieldSpec[] = [
     hint: 'По внутреннему шву, необязательно',
     required: false,
   },
+  {
+    key: 'shoeSizeEu',
+    label: 'Размер обуви, EU',
+    hint: 'Например, 38 или 38,5 — необязательно',
+    required: false,
+  },
 ]
+
+/** Размер обуви бывает целым или с половинкой. */
+function isShoeSizeStep(value: number): boolean {
+  return Number.isInteger(value * 2)
+}
 
 /** Строковые значения полей формы (пустая строка — поле не заполнено). */
 export type FormValues = Record<NumericKey, string>
@@ -66,6 +77,10 @@ export function validateForm(
       errors[field.key] = `Введите число от ${min} до ${max}`
       continue
     }
+    if (field.key === 'shoeSizeEu' && !isShoeSizeStep(value)) {
+      errors[field.key] = 'Размер обуви — целый или с половинкой, например 38,5'
+      continue
+    }
     parsed[field.key] = value
   }
 
@@ -80,6 +95,7 @@ export function validateForm(
       hipsCm: parsed.hipsCm!,
       ...(parsed.shouldersCm !== undefined && { shouldersCm: parsed.shouldersCm }),
       ...(parsed.inseamCm !== undefined && { inseamCm: parsed.inseamCm }),
+      ...(parsed.shoeSizeEu !== undefined && { shoeSizeEu: parsed.shoeSizeEu }),
     },
   }
 }

@@ -18,7 +18,7 @@ describe('ThumbnailHost', () => {
       requestThumbnail({
         key: 'k',
         measurements: STANDARD_FIGURES.female,
-        garment: thumbnailGarment(product),
+        subject: { kind: 'garment', garment: thumbnailGarment(product) },
       }),
     )
     expect(hasThumbnailWork()).toBe(false)

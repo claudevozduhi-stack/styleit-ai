@@ -3,7 +3,7 @@
 // Штанина не повторяет икру и щиколотку, как лосины: ниже бедра она расширяется до
 // ширины кроя и висит почти отвесно. Запас по зонам из размерной сетки (бёдра) не меняется:
 // крой только добавляет ткань ниже бедра, где мерок нет. Чистые функции без three.js.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { Section } from '../avatar/sections'
 
 /** Крой штанины. */

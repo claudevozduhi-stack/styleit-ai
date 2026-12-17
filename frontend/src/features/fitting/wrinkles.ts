@@ -1,7 +1,7 @@
 // Где ткань мнётся: поперечные заломы у щиколоток, под коленом, на сгибе локтя, у манжет
 // и на талии свободного верха. Модуль только раскладывает глубину заломов по кольцам
 // деталей (LoftRing.creases); форму волны и смещение сетки задаёт avatar/creaseWave.ts.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { DEFAULT_LOFT, type LoftRing } from '../avatar/loft'
 import type { Landmarks } from '../avatar/sections'
 import { fabricFor, type FabricKind } from './fabric'

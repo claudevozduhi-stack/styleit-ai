@@ -1,6 +1,12 @@
 // Тесты выбора обуви к образу.
 import { describe, expect, it } from 'vitest'
-import { footwearFor, footwearKindFor, isDarkOutfit, type FootwearGarment } from './footwear'
+import {
+  catalogShoeKind,
+  footwearFor,
+  footwearKindFor,
+  isDarkOutfit,
+  type FootwearGarment,
+} from './footwear'
 
 const item = (category: FootwearGarment['category'], title: string, colorHex = '#ffffff') => ({
   category,
@@ -52,5 +58,33 @@ describe('обувь к образу', () => {
     const sneakers = footwearFor([item('jeans', 'Джинсы')], 'male')
     const loafers = footwearFor([item('jacket', 'Пиджак')], 'male')
     expect(sneakers.upperRoughness).toBeGreaterThan(loafers.upperRoughness)
+  })
+})
+
+describe('пара обуви из каталога', () => {
+  it('заменяет нейтральную пару: вид по названию, цвет товара', () => {
+    const outfit = [
+      item('dress', 'Платье миди'),
+      item('shoes', 'Кожаные кроссовки с контрастной вставкой', '#ffffff'),
+    ]
+    const spec = footwearFor(outfit, 'female')
+    expect(spec.kind).toBe('sneakers')
+    expect(spec.upperHex).toBe('#ffffff')
+    expect(spec.soleHex).toBe('#f8f7f4')
+  })
+
+  it('мужские туфли — лоферы, женские туфли и босоножки — открытая пара', () => {
+    expect(catalogShoeKind('Костюмные туфли из кожи', 'male')).toBe('loafers')
+    expect(catalogShoeKind('Бархатные туфли на каблуке', 'female')).toBe('flats')
+    expect(catalogShoeKind('Босоножки на каблуке', 'female')).toBe('flats')
+    expect(catalogShoeKind('Кожаные ботинки челси', 'male')).toBe('boots')
+    expect(catalogShoeKind('Комбинированные кожаные кеды', 'male')).toBe('sneakers')
+  })
+
+  it('кожаная пара блестит сильнее текстильной', () => {
+    const leather = footwearFor([item('shoes', 'Кожаные кеды', '#111111')], 'male')
+    const textile = footwearFor([item('shoes', 'Текстильные кеды', '#111111')], 'male')
+    expect(leather.upperRoughness).toBeLessThan(textile.upperRoughness)
+    expect(leather.soleHex).toBe('#24201d')
   })
 })

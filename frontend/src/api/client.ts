@@ -82,6 +82,7 @@ export function toApiMeasurements(m: Measurements): MeasurementsApi {
     hips_cm: m.hipsCm,
     ...(m.shouldersCm !== undefined && { shoulders_cm: m.shouldersCm }),
     ...(m.inseamCm !== undefined && { inseam_cm: m.inseamCm }),
+    ...(m.shoeSizeEu !== undefined && { shoe_size_eu: m.shoeSizeEu }),
   }
 }
 

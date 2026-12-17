@@ -4,7 +4,7 @@
 // (sideDetails.ts). Что рисовать, узнаётся по категории и названию (titleDetails.ts).
 // Формы общие, без узнаваемого дизайна марок.
 import type { MeshData } from '../avatar/loft'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { GarmentPart } from './garment'
 import { addClosure } from './closureDetails'
 import { collarKindFor } from './collars'

@@ -9,6 +9,7 @@ import {
   thumbnailGarment,
   thumbnailKey,
   thumbnailMeasurements,
+  thumbnailSubject,
 } from './thumbnailGarment'
 
 /** Сетка из указанных точек (остальные массивы для габаритов не нужны). */
@@ -45,6 +46,18 @@ describe('thumbnailGarment', () => {
       option: NEUTRAL_SIZE,
     })
     expect(NEUTRAL_SIZE.zones).toHaveLength(0)
+  })
+})
+
+describe('thumbnailSubject', () => {
+  it('одежда — вещь в нейтральном размере, аксессуар — аксессуар, у обуви миниатюры нет', () => {
+    const base = { color_hex: '#123456', title: 'Вещь' }
+    expect(thumbnailSubject({ ...base, category: 'jeans' })?.kind).toBe('garment')
+    expect(thumbnailSubject({ ...base, category: 'bag' })).toEqual({
+      kind: 'accessory',
+      accessory: { category: 'bag', colorHex: '#123456', title: 'Вещь' },
+    })
+    expect(thumbnailSubject({ ...base, category: 'shoes' })).toBeNull()
   })
 })
 

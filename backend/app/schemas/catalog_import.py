@@ -9,7 +9,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
-from app.core.vocab import Category, Gender, Season, Style
+from app.core.vocab import CHART_SIZED_CATEGORIES, Category, Gender, Season, Style
 
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -43,6 +43,14 @@ class SizeChartRow(BaseModel):
     hips_max: float | None = Field(default=None, ge=50, le=200)
     height_min: float | None = Field(default=None, ge=120, le=220)
     height_max: float | None = Field(default=None, ge=120, le=220)
+
+    @field_validator("category")
+    @classmethod
+    def check_category(cls, value: Category) -> Category:
+        """Сетка по обхватам бывает только у одежды: у обуви и аксессуаров её нет."""
+        if value not in CHART_SIZED_CATEGORIES:
+            raise ValueError(f"у категории {value.value} нет размерной сетки по обхватам")
+        return value
 
     @field_validator("*", mode="before")
     @classmethod

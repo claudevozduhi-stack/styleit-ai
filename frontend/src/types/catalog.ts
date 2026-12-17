@@ -1,8 +1,25 @@
 // Типы каталога — зеркало схем бэкенда (backend/app/schemas/catalog.py и app/core/vocab.py).
 
 export type Gender = 'female' | 'male' | 'unisex'
-export type Category =
+/** Одежда: размер по сетке бренда, 3D-форма строится по телу (features/fitting/garment.ts). */
+export type ClothingCategory =
   'tshirt' | 'shirt' | 'hoodie' | 'jacket' | 'trousers' | 'jeans' | 'skirt' | 'dress'
+/** Обувь, головные уборы и аксессуары: размер без сетки, своя 3D-модель. */
+export type AccessoryCategory = 'shoes' | 'hat' | 'bag' | 'scarf' | 'belt'
+export type Category = ClothingCategory | AccessoryCategory
+
+const ACCESSORY_CATEGORIES: ReadonlySet<Category> = new Set<AccessoryCategory>([
+  'shoes',
+  'hat',
+  'bag',
+  'scarf',
+  'belt',
+])
+
+/** Обувь, головной убор или аксессуар (не одежда). */
+export function isAccessory(category: Category): category is AccessoryCategory {
+  return ACCESSORY_CATEGORIES.has(category)
+}
 export type Style = 'casual' | 'office' | 'sport' | 'evening' | 'street'
 export type Season = 'summer' | 'demi' | 'winter' | 'all'
 

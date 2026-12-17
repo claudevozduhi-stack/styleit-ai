@@ -47,6 +47,25 @@ def test_size_recommend(client: TestClient) -> None:
     assert [option["size_label"] for option in body["options"]] == ["S", "M", "L"]
 
 
+def test_size_recommend_for_shoes_uses_own_size(client: TestClient) -> None:
+    pid = product_id(client, "Кеды кожаные")
+    body = {"product_id": pid, "measurements": {**BODY, "shoe_size_eu": 38}}
+    response = client.post("/size/recommend", json=body)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["recommended"]["size_label"] == "38 EU"
+    assert result["recommended"]["zones"] == []
+    assert [option["size_label"] for option in result["options"]] == ["38 EU"]
+
+
+def test_size_recommend_for_bag_needs_no_size(client: TestClient) -> None:
+    pid = product_id(client, "Сумка на плечо")
+    response = client.post("/size/recommend", json={"product_id": pid, "measurements": BODY})
+    assert response.status_code == 200
+    assert response.json()["recommended"]["size_label"] == "Без размера"
+    assert response.json()["confidence"] == "high"
+
+
 def test_size_recommend_unknown_product(client: TestClient) -> None:
     response = client.post("/size/recommend", json={"product_id": 9999, "measurements": BODY})
     assert response.status_code == 404

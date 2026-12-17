@@ -2,7 +2,7 @@
 // (самом узком месте), обычная — ниже, у пупка, низкая — на бёдрах. Без слов о посадке
 // брюки и джинсы сидят обычно: на талии пояс выглядел бы как у брюк «под грудь».
 // Чистые функции без three.js.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import type { Landmarks } from '../avatar/sections'
 import type { GarmentSpec } from './garment'
 

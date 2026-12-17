@@ -24,7 +24,7 @@ export function formatKzt(value: number): string {
   return `${new Intl.NumberFormat('ru-RU').format(value)} ₸`
 }
 
-/** Русские названия категорий одежды. */
+/** Русские названия категорий товаров. */
 export const CATEGORY_LABELS: Record<Category, string> = {
   tshirt: 'Футболка',
   shirt: 'Рубашка',
@@ -34,6 +34,11 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   jeans: 'Джинсы',
   skirt: 'Юбка',
   dress: 'Платье',
+  shoes: 'Обувь',
+  hat: 'Головной убор',
+  bag: 'Сумка',
+  scarf: 'Платок',
+  belt: 'Ремень',
 }
 
 /** Число с русским склонением: 1 вещь, 2 вещи, 5 вещей. */

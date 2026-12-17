@@ -58,6 +58,7 @@ def build_prompt(
                 "color": c.product.color_name,
                 "color_hex": c.product.color_hex,
                 "price_kzt": c.product.price_kzt,
+                "season": c.product.season,
                 "size": c.size.size_label,
                 "size_confidence": c.size_confidence.value,
             }

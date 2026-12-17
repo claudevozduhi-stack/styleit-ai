@@ -7,7 +7,7 @@ import { outfitHarmony, paletteCloseness } from './colorHarmony'
 import { CATEGORY_LABELS } from './labels'
 
 /** Место вещи в образе; совпадает с CATEGORY_SLOT бэкенда (app/core/vocab.py). */
-export type Slot = 'top' | 'bottom' | 'dress' | 'outer'
+export type Slot = 'top' | 'bottom' | 'dress' | 'outer' | 'shoes' | 'headwear' | 'accessory'
 
 export const CATEGORY_SLOT: Record<Category, Slot> = {
   tshirt: 'top',
@@ -18,10 +18,34 @@ export const CATEGORY_SLOT: Record<Category, Slot> = {
   jeans: 'bottom',
   skirt: 'bottom',
   dress: 'dress',
+  shoes: 'shoes',
+  hat: 'headwear',
+  bag: 'accessory',
+  scarf: 'accessory',
+  belt: 'accessory',
 }
 
-/** Порядок слоёв снизу вверх: низ или платье, затем верх, затем верхняя одежда. */
-export const SLOT_LAYER: Record<Slot, number> = { bottom: 0, dress: 0, top: 1, outer: 2 }
+/**
+ * Порядок слоёв снизу вверх: низ или платье, затем верх, затем верхняя одежда. Обувь,
+ * головной убор и аксессуары надеваются после одежды — поверх неё.
+ */
+export const SLOT_LAYER: Record<Slot, number> = {
+  bottom: 0,
+  dress: 0,
+  top: 1,
+  outer: 2,
+  shoes: 3,
+  headwear: 3,
+  accessory: 3,
+}
+
+/** Сколько дополнений каждого места допустимо в образе; совпадает с capsule_rules.py бэкенда. */
+const EXTRA_LIMITS: Partial<Record<Slot, number>> = {
+  outer: 1,
+  shoes: 1,
+  headwear: 1,
+  accessory: 2,
+}
 
 /** Готовый образ для показа под капсулой. */
 export interface Outfit {
@@ -69,17 +93,30 @@ export function outfitId(items: LookItem[]): string {
     .join('-')
 }
 
-/** Состав допустим: верх + низ или одно платье, плюс не больше одной верхней одежды. */
+/**
+ * Состав допустим: верх + низ или одно платье, плюс не больше одной верхней одежды, пары
+ * обуви и головного убора и до двух аксессуаров разного вида.
+ */
 export function isValidOutfit(items: LookItem[]): boolean {
   const count = (slot: Slot) =>
     items.filter((item) => CATEGORY_SLOT[item.product.category] === slot).length
-  if (count('outer') > 1) return false
+  const overLimit = (Object.entries(EXTRA_LIMITS) as [Slot, number][]).some(
+    ([slot, limit]) => count(slot) > limit,
+  )
+  if (overLimit) return false
+  const accessoryKinds = items
+    .filter((item) => CATEGORY_SLOT[item.product.category] === 'accessory')
+    .map((item) => item.product.category)
+  if (new Set(accessoryKinds).size !== accessoryKinds.length) return false
   const pair = count('top') === 1 && count('bottom') === 1 && count('dress') === 0
   const dress = count('dress') === 1 && count('top') === 0 && count('bottom') === 0
   return pair || dress
 }
 
-/** Все допустимые сочетания вещей: (верх × низ или платье) × (без куртки или с курткой). */
+/**
+ * Все допустимые сочетания вещей: (верх × низ или платье) × (без куртки или с курткой) ×
+ * (без обуви или с каждой парой).
+ */
 export function combineOutfits(items: LookItem[]): LookItem[][] {
   const bySlot = (slot: Slot) =>
     items.filter((item) => CATEGORY_SLOT[item.product.category] === slot)
@@ -87,8 +124,15 @@ export function combineOutfits(items: LookItem[]): LookItem[][] {
     ...bySlot('top').flatMap((top) => bySlot('bottom').map((bottom) => [bottom, top])),
     ...bySlot('dress').map((dress) => [dress]),
   ]
-  const outerOptions: (LookItem | null)[] = [null, ...bySlot('outer')]
-  return bases.flatMap((base) => outerOptions.map((outer) => (outer ? [...base, outer] : base)))
+  const withOptional = (outfits: LookItem[][], slot: Slot) => {
+    const options: (LookItem | null)[] = [null, ...bySlot(slot)]
+    return outfits.flatMap((outfit) =>
+      options.map((option) => (option ? [...outfit, option] : outfit)),
+    )
+  }
+  // Головные уборы и аксессуары код не перебирает: их сочетания слишком многочисленны,
+  // такие образы предлагает стилист.
+  return withOptional(withOptional(bases, 'outer'), 'shoes')
 }
 
 /** Доля стилей, общих для всех вещей: 1 — у всех вещей есть общий стиль. */
@@ -148,8 +192,16 @@ function reasonsFor(parts: OutfitScoreParts, hasPalette: boolean): string[] {
   return reasons
 }
 
-/** Порядок вещей в названии образа: верх или платье, низ, верхняя одежда. */
-const TITLE_ORDER: Record<Slot, number> = { top: 0, dress: 0, bottom: 1, outer: 2 }
+/** Порядок вещей в названии образа: верх или платье, низ, верхняя одежда, дополнения. */
+const TITLE_ORDER: Record<Slot, number> = {
+  top: 0,
+  dress: 0,
+  bottom: 1,
+  outer: 2,
+  shoes: 3,
+  headwear: 4,
+  accessory: 5,
+}
 
 /** Название собранного кодом образа из категорий вещей: «Футболка, джинсы и куртка». */
 export function outfitTitle(items: LookItem[]): string {

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory as Category } from '../../types/catalog'
 import { fitHuman } from '../avatar/humanFit'
 import { humanBodyModel } from '../avatar/humanSections'
 import { DEFAULT_LOFT, loftMesh, type LoftRing } from '../avatar/loft'

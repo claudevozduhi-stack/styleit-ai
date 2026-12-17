@@ -12,11 +12,19 @@ import { fabricFor } from '../fitting/fabric'
 import { fabricMapsQuery } from '../fitting/fabricMaps'
 import { StudioEnvironment } from '../fitting/FittingScene'
 import { GarmentGroup } from '../fitting/GarmentMeshes'
+import { Accessories } from '../fitting/AccessoryMeshes'
+import {
+  accessoryCasters,
+  type AccessoryMeshData,
+  type SceneAccessory,
+} from '../fitting/accessories/accessories'
+import { buildSceneAccessories } from '../fitting/accessories/sceneAccessories'
+import type { SceneGarment } from '../fitting/layers'
 import { buildOutfit } from '../fitting/layers'
 import { outfitSceneData, type GarmentSceneData } from '../fitting/scene'
 import { CM_TO_M } from '../fitting/studio'
 import { pressFlat, smoothParts } from './flatLay'
-import { frameGarment, garmentBounds, type Framing } from './thumbnailGarment'
+import { frameGarment, garmentBounds, meshBounds, type Framing } from './thumbnailGarment'
 import {
   failThumbnail,
   hasQueuedThumbnail,
@@ -35,10 +43,15 @@ const FRAME_DPR = 2
 /** Сжатие картинки (WebP); браузеры без WebP вернут PNG. */
 const IMAGE_QUALITY = 0.9
 
-/** Подготовленный кадр: вещь, её сетки и положение камеры. */
+/** Что в кадре: вещь с её сетками или аксессуар. */
+type ShotView =
+  | { kind: 'garment'; garment: SceneGarment; data: GarmentSceneData }
+  | { kind: 'accessory'; items: AccessoryMeshData[] }
+
+/** Подготовленный кадр: что снимаем и положение камеры. */
 interface Shot {
   job: ThumbnailJob
-  data: GarmentSceneData
+  view: ShotView
   framing: Framing
 }
 
@@ -48,7 +61,9 @@ interface Shot {
  * заломы, сжимает её по глубине (вещь как будто ни на ком не надета) и наводит камеру.
  */
 async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise<Shot> {
-  const { garment } = job
+  const { subject } = job
+  if (subject.kind === 'accessory') return prepareAccessoryShot(job, subject.accessory)
+  const { garment } = subject
   try {
     await queryClient.ensureQueryData(fabricMapsQuery(fabricFor(garment.category, garment.title)))
   } catch (error) {
@@ -62,7 +77,34 @@ async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise
   const data = worn ? pressFlat(worn) : null
   const bounds = data ? garmentBounds(data) : null
   if (!data || !bounds) throw new Error(`У вещи ${job.key} нет сеток для миниатюры`)
-  return { job, data, framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT) }
+  return {
+    job,
+    view: { kind: 'garment', garment, data },
+    framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT),
+  }
+}
+
+/**
+ * Кадр аксессуара: головной убор, сумка, платок или ремень строятся на стандартной
+ * процедурной фигуре, но сама фигура в кадр не попадает — вещь как будто лежит на витрине.
+ */
+function prepareAccessoryShot(job: ThumbnailJob, accessory: SceneAccessory): Shot {
+  const body = buildBodyModel(job.measurements)
+  const { accessories } = buildSceneAccessories({
+    body,
+    garments: [],
+    parts: [],
+    data: [],
+    accessories: [accessory],
+    head: null,
+  })
+  const bounds = meshBounds(accessoryCasters(accessories))
+  if (!bounds) throw new Error(`У аксессуара ${job.key} нет сеток для миниатюры`)
+  return {
+    job,
+    view: { kind: 'accessory', items: accessories },
+    framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT),
+  }
 }
 
 /**
@@ -174,7 +216,15 @@ export default function ThumbnailStudio() {
           <>
             <PackshotLights />
             <group scale={CM_TO_M}>
-              <GarmentGroup data={shot.data} garment={shot.job.garment} colorMode="product" />
+              {shot.view.kind === 'garment' ? (
+                <GarmentGroup
+                  data={shot.view.data}
+                  garment={shot.view.garment}
+                  colorMode="product"
+                />
+              ) : (
+                <Accessories items={shot.view.items} />
+              )}
             </group>
             <Snapshot key={shot.job.key} shot={shot} onCapture={capture} />
           </>
