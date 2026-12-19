@@ -11,7 +11,7 @@ import {
 } from './humanModel'
 import { flattenBelly } from './bellyShape'
 import { relaxPose } from './humanPose'
-import { fitInseam, fitShoulders } from './humanProportions'
+import { crotchHeight, fitInseam, fitShoulders } from './humanProportions'
 import { girthAt, slicePoints, trianglesOf, type TriangleSet } from './meshSlice'
 
 /** Насколько опустить руки из A-позы MakeHuman, рад (~26°): руки свободно опущены, как в
@@ -22,8 +22,20 @@ const LEG_CLOSE_RAD = (4 * Math.PI) / 180
 /** Индекс массы, при котором тело MakeHuman «среднее», и разброс до крайних морфов веса. */
 const AVERAGE_BMI = 21.5
 const BMI_SPAN = 8
+/**
+ * Сдвиг комплекции к стройной (доля морфа «минимальный вес»). Обхваты груди, талии и бёдер
+ * потом всё равно подгоняются под мерки, поэтому сдвиг меняет только то, что мерками не
+ * задано: руки, икры, шею и лицо становятся суше, как у манекена в магазине.
+ */
+const SLIM_BIAS = 0.35
 /** Пределы веса морфов обхвата: дальше морф искажает фигуру, остаток добирает масштаб. */
 const MEASURE_LIMIT = 1
+/**
+ * Длина ноги по шву (доля роста), если мерки нет. У женской базовой сетки MakeHuman нога
+ * короче (около 0,45 роста), и фигура выглядит приземистой; у мужской доля уже около 0,48.
+ * Подгонка только удлиняет ногу до этой доли и никогда не укорачивает её.
+ */
+export const DEFAULT_INSEAM_SHARE = 0.47
 /** Сколько раз уточнять обхваты; каждая итерация меряет тело заново. */
 const FIT_ITERATIONS = 4
 /** Ширина зоны (доля роста), в которой масштабируется сечение, чтобы добрать остаток обхвата. */
@@ -82,7 +94,7 @@ function zoneTriangles(model: HumanModel, positions: Float32Array): Record<Zone,
 /** Вес морфов пола и комплекции по мерке веса (через индекс массы тела). */
 export function baseWeights(m: Measurements): Record<string, number> {
   const bmi = m.weightKg / (m.heightCm / 100) ** 2
-  const build = Math.min(Math.max((bmi - AVERAGE_BMI) / BMI_SPAN, -1), 1)
+  const build = Math.min(Math.max((bmi - AVERAGE_BMI) / BMI_SPAN - SLIM_BIAS, -1), 1)
   return {
     [m.gender]: 1,
     [`${m.gender}-weight-max`]: Math.max(build, 0),
@@ -187,6 +199,19 @@ function measureWeights(values: Record<Zone, number>): Record<string, number> {
   return weights
 }
 
+/**
+ * Длина ноги без мерки: DEFAULT_INSEAM_SHARE роста, если нога тела короче, иначе undefined
+ * (тело не меняется).
+ */
+function defaultInseam(
+  model: HumanModel,
+  positions: Float32Array,
+  heightCm: number,
+): number | undefined {
+  const target = DEFAULT_INSEAM_SHARE * heightCm
+  return crotchHeight(model, positions) < target ? target : undefined
+}
+
 /** Строит тело с заданными весами обхватов: морфы, поза, рост, длина ноги и ширина плеч. */
 function shape(model: HumanModel, m: Measurements, measures: Record<Zone, number>): Float32Array {
   const positions = applyMorphs(model, { ...baseWeights(m), ...measureWeights(measures) })
@@ -196,7 +221,8 @@ function shape(model: HumanModel, m: Measurements, measures: Record<Zone, number
   placeAndScale(model, positions, m.heightCm)
   // Необязательные мерки меняют пропорции до подгонки обхватов: уровни зон ищутся уже
   // на теле с нужной длиной ноги.
-  if (m.inseamCm !== undefined) fitInseam(model, positions, m.inseamCm, m.heightCm)
+  const inseam = m.inseamCm ?? defaultInseam(model, positions, m.heightCm)
+  if (inseam !== undefined) fitInseam(model, positions, inseam, m.heightCm)
   if (m.shouldersCm !== undefined) fitShoulders(model, positions, m.shouldersCm)
   // Живот убирается до подгонки обхватов: обхват талии добирается боками и спиной.
   flattenBelly(model, positions, m.heightCm)

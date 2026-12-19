@@ -1,5 +1,5 @@
-// Пропорции низа тела (морфы LOWER_BODY в tools/build_body_model.py): ягодицы не выпирают
-// над ногами, верх бедра чуть шире, а обхват бёдер по-прежнему равен мерке.
+// Пропорции низа тела (морфы LOWER_BODY и SLIM_LIMBS в tools/build_body_model.py): таз почти
+// прежний, бедро стройнее, чем до доводки низа, но не «спичка», а обхват бёдер равен мерке.
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { Measurements } from '../../types/body'
@@ -44,11 +44,12 @@ const FIGURES: Figure[] = [
 ]
 
 /**
- * Насколько пропорции могут отойти от прежних: заметно (ягодицы меньше, бёдра шире), но
- * немного — вдвое большие доли морфов (+0,09 и +0,035) оказались слишком сильными.
+ * Насколько пропорции могут отойти от прежних. Таз почти не меняется. Бедро стройнее
+ * прежнего (с ним манекен выглядел полным), но не больше чем на 5 % обхвата бёдер: иначе
+ * между ногами появляется неестественный зазор.
  */
-const HIP_WIDTH_TO_DEPTH_GAIN = { min: 0.015, max: 0.035 }
-const THIGH_TO_HIPS_GAIN = { min: 0.005, max: 0.015 }
+const HIP_WIDTH_TO_DEPTH_GAIN = { min: -0.04, max: 0.035 }
+const THIGH_TO_HIPS_GAIN = { min: -0.05, max: 0 }
 /** Где мерить бедро: доля пути от тазобедренного сустава вниз к колену. */
 const THIGH_SHARE = 0.3
 
@@ -79,13 +80,13 @@ describe('пропорции низа тела', () => {
       expect(hips.girth).toBeCloseTo(m.hipsCm, 0)
     })
 
-    it(`таз чуть шире, ягодицы чуть меньше: ${m.gender}`, () => {
+    it(`форма таза почти прежняя: ${m.gender}`, () => {
       const gain = hips.width / hips.depth - figure.hipWidthToDepth
       expect(gain).toBeGreaterThan(HIP_WIDTH_TO_DEPTH_GAIN.min)
       expect(gain).toBeLessThan(HIP_WIDTH_TO_DEPTH_GAIN.max)
     })
 
-    it(`верх бедра чуть шире: ${m.gender}`, () => {
+    it(`бедро стройнее прежнего, но не тонкое: ${m.gender}`, () => {
       const knee = jointPosition(model, fitted.positions, 'l-knee')[1]
       const thighY = fitted.zoneY.hips - THIGH_SHARE * (fitted.zoneY.hips - knee)
       const thigh = extent(fitted, [PART.legPositiveX], thighY)
