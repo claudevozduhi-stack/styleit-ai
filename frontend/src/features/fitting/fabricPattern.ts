@@ -1,11 +1,13 @@
-// Рисунок ткани: клетка, полоски, горошек, рубчик, мелкий цветочный принт или ажур. Рисунок
+// Рисунок ткани: клетка, «гусиная лапка», полоски, горошек, рубчик, вязаные «косы»,
+// мелкий цветочный принт или ажур. Рисунок
 // узнаётся по названию товара (каталог хранит только факты, отдельного поля нет) и
 // рисуется шейдером по развёртке ткани в сантиметрах, без внешних картинок.
 import type { Rgb } from '../avatar/loft'
 import { hexToRgb, srgbToLinear } from './colors'
 
 /** Вид рисунка ткани. */
-export type PatternKind = 'stripes' | 'check' | 'dots' | 'rib' | 'floral' | 'openwork'
+export type PatternKind =
+  'stripes' | 'check' | 'houndstooth' | 'dots' | 'rib' | 'cable' | 'floral' | 'openwork'
 
 /**
  * Слова в названии, по которым понятен рисунок по всей ткани. Полоски «по бокам»,
@@ -15,6 +17,10 @@ export type PatternKind = 'stripes' | 'check' | 'dots' | 'rib' | 'floral' | 'ope
  */
 const TITLE_PATTERN: Array<[RegExp, PatternKind]> = [
   [/ажур|пойнтел|openwork|pointelle/i, 'openwork'],
+  // «Гусиная лапка» — ломаная клетка; проверяется раньше обычной клетки.
+  [/гусин\S*\s+лапк|houndstooth|pied.de.poule/i, 'houndstooth'],
+  // «Узор косы», «с косами», «косичка»: «косой карман» и «косая молния» — не узор.
+  [/узор\S*\s+кос|кос(ами|ичк)|\bcable\b/i, 'cable'],
   [/в\s+клетку|клетчат|шотландк|plaid|tartan|check/i, 'check'],
   [/в\s+горош|горошек|polka/i, 'dots'],
   [/в\s+рубчик|рубчик|\bribbed\b/i, 'rib'],
@@ -76,6 +82,17 @@ export function contrastInk(base: Rgb): Rgb {
   return luminance(base) > LIGHT_BASE ? scale(base, DARK_INK) : toWhite(base, LIGHT_INK)
 }
 
+/**
+ * Вторая нить «гусиной лапки»: на тёмной ткани — серая, а не белая, на светлой — тёмная.
+ * Рисунок занимает половину площади, и с белой нитью чёрный пиджак издалека был бы светлым.
+ */
+const HOUNDSTOOTH_LIGHT_INK = 0.06
+
+/** Краска «гусиной лапки» для ткани base. */
+function houndstoothInk(base: Rgb): Rgb {
+  return luminance(base) > LIGHT_BASE ? scale(base, DARK_INK) : toWhite(base, HOUNDSTOOTH_LIGHT_INK)
+}
+
 /** Множитель, который переводит цвет ткани base в цвет краски ink (по каналам). */
 export function inkRatio(base: Rgb, ink: Rgb): Rgb {
   const ratio = (index: 0 | 1 | 2) =>
@@ -88,11 +105,13 @@ export function fabricPattern(kind: PatternKind, colorHex: string): FabricPatter
   const base = hexToRgb(colorHex).map(srgbToLinear) as unknown as Rgb
   const contrast = contrastInk(base)
   const [inkA, inkB]: [Rgb, Rgb] =
-    kind === 'check'
-      ? [scale(base, CHECK_DARK), toWhite(base, CHECK_LIGHT)]
-      : kind === 'floral'
-        ? [contrast, toWhite(base, CHECK_LIGHT)]
-        : [contrast, contrast]
+    kind === 'houndstooth'
+      ? [houndstoothInk(base), houndstoothInk(base)]
+      : kind === 'check'
+        ? [scale(base, CHECK_DARK), toWhite(base, CHECK_LIGHT)]
+        : kind === 'floral'
+          ? [contrast, toWhite(base, CHECK_LIGHT)]
+          : [contrast, contrast]
   return { kind, inkA: inkRatio(base, inkA), inkB: inkRatio(base, inkB) }
 }
 

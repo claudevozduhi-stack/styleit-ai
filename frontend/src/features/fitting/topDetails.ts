@@ -9,6 +9,7 @@ import type { GarmentPart } from './garment'
 import { ZIP_METAL, addClosure } from './closureDetails'
 import { addDenimJacketDetails } from './denimJacket'
 import { addBelt, isBelted } from './belt'
+import { addCargoPocket, isCargo } from './cargo'
 import { collarKindFor } from './collars'
 import { addJeansDetails } from './jeansDetails'
 import { curve, patternCanvas, patternPath } from './patternCanvas'
@@ -252,10 +253,12 @@ export function garmentExtrasFor(category: Category, title = ''): GarmentExtras 
   const base = categoryExtras(category, title, details)
   const sides = details.stripe !== null || details.elasticWaist || details.cuffedLegs
   const belted = isBelted(category, title)
-  if (!sides && !belted) return base
+  const cargo = isCargo(category, title)
+  if (!sides && !belted && !cargo) return base
   return (buffer, part, mesh) => {
     base?.(buffer, part, mesh)
     if (sides) addSideDetails(buffer, part, mesh, details)
     if (belted && part.beltY !== undefined) addBelt(buffer, mesh, part.beltY)
+    if (cargo) addCargoPocket(buffer, part, mesh)
   }
 }

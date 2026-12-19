@@ -5,6 +5,7 @@
 // руки — как плечевой шов настоящей вещи: окат рукава уходит под ткань плеча.
 // Чистые функции без three.js.
 import type { BodyModel, Section } from '../avatar/sections'
+import { rayToOutline } from './recenter'
 
 /** На какую долю радиуса верха руки плечо заходит за середину руки. */
 const REACH_PAST_ARM_CENTER = 0.9
@@ -39,18 +40,21 @@ function armTop(sections: Section[]): ArmTop | null {
 }
 
 /**
- * Расширяет одну сторону контура (side: +1 — к +X, −1 — к −X) до полуширины width:
- * эта половина контура не уже эллипса с полуосями width и depth.
+ * Растягивает одну половину контура (side: +1 — к +X, −1 — к −X) вдоль X в stretch раз
+ * от вертикали через центр. Растяжение половины выпуклого контура оставляет его
+ * выпуклым (в отличие от объединения с эллипсом): ткань не проваливается внутрь у груди.
+ * Радиусы снова снимаются по тем же равным углам.
  */
-function widenSide(radii: number[], side: 1 | -1, width: number, depth: number): number[] {
+function stretchSide(radii: number[], side: 1 | -1, stretch: number): number[] {
   const count = radii.length
+  const points = radii.map((radius, k) => {
+    const angle = (2 * Math.PI * k) / count
+    const x = radius * Math.cos(angle)
+    return [x * side > 0 ? x * stretch : x, radius * Math.sin(angle)] as const
+  })
   return radii.map((radius, k) => {
     const angle = (2 * Math.PI * k) / count
-    const across = Math.cos(angle) * side
-    if (across <= 0) return radius
-    const along = Math.sin(angle)
-    const ellipse = 1 / Math.hypot(across / width, along / depth)
-    return Math.max(radius, ellipse)
+    return Math.max(radius, rayToOutline(points, 0, 0, angle) ?? radius)
   })
 }
 
@@ -67,8 +71,7 @@ function yokeSection(section: Section, arms: [ArmTop, ArmTop], t: number): Secti
     const ownWidth = radiusAt(own, side > 0 ? 0 : Math.PI)
     const reach = Math.abs(arm.centerX - section.centerX) + arm.radius * REACH_PAST_ARM_CENTER
     if (reach <= ownWidth) continue
-    const depth = Math.max(radiusAt(own, Math.PI / 2), radiusAt(own, -Math.PI / 2))
-    radii = widenSide(radii, side, ownWidth + (reach - ownWidth) * t, depth)
+    radii = stretchSide(radii, side, 1 + ((reach - ownWidth) / ownWidth) * t)
   }
   // Обхват растёт вместе с контуром: запас считается от нового сечения.
   const grown = radii.reduce((sum, radius) => sum + radius, 0)
