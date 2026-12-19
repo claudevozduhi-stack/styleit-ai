@@ -10,7 +10,13 @@ from typing import Literal
 
 from app.core.vocab import BodyZone, Confidence, Fit
 from app.schemas.size import SizeOption, ZoneFit
-from app.services.size_engine import MEDIUM_CONFIDENCE_EXCESS_CM
+from app.services.size_engine import (
+    MEDIUM_CONFIDENCE_EXCESS_CM,
+    ONE_SIZE_LABEL,
+    ONE_SIZE_NOTE,
+    SHOE_SIZE_LABEL,
+    SHOE_SIZE_NOTE,
+)
 
 ReturnRisk = Literal["low", "medium", "high"]
 
@@ -56,6 +62,10 @@ def describe_zone(zone: ZoneFit) -> str:
 
 def assess_fit(selected: SizeOption, recommended: SizeOption) -> FitAssessment:
     """Оценивает выбранный пользователем размер и сравнивает его с рекомендуемым."""
+    if selected.size_label == SHOE_SIZE_LABEL and not selected.zones:
+        return FitAssessment(confidence=Confidence.HIGH, return_risk="low", verdict=SHOE_SIZE_NOTE)
+    if selected.size_label == ONE_SIZE_LABEL and not selected.zones:
+        return FitAssessment(confidence=Confidence.HIGH, return_risk="low", verdict=ONE_SIZE_NOTE)
     zones = off_zones(selected)
     risk = return_risk(zones)
     if not zones:

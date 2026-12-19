@@ -3,9 +3,9 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.vocab import BodyZone
+from app.core.vocab import ONE_SIZE_CATEGORIES, BodyZone, Category
 from app.models import Product, SizeChart
-from app.services.size_engine import SizeRow
+from app.services.size_engine import SizeRow, one_size_rows
 
 
 def _ranges(chart: SizeChart) -> dict[BodyZone, tuple[float, float]]:
@@ -24,7 +24,14 @@ def _ranges(chart: SizeChart) -> dict[BodyZone, tuple[float, float]]:
 
 
 def get_size_rows(session: Session, product: Product) -> list[SizeRow]:
-    """Возвращает размерную сетку бренда для категории и пола товара."""
+    """Возвращает размерную сетку бренда для категории и пола товара.
+
+    У обуви и аксессуаров сетки по обхватам нет: для них возвращается одна условная
+    строка без зон (см. size_engine.one_size_rows).
+    """
+    category = Category(product.category)
+    if category in ONE_SIZE_CATEGORIES:
+        return one_size_rows(category)
     charts = session.scalars(
         select(SizeChart)
         .where(

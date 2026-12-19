@@ -16,7 +16,7 @@ class Gender(StrEnum):
 
 
 class Category(StrEnum):
-    """Категория одежды. Определяет зоны посадки и 3D-форму вещи."""
+    """Категория вещи. Определяет зоны посадки, место в образе и 3D-форму вещи."""
 
     TSHIRT = "tshirt"
     SHIRT = "shirt"
@@ -26,6 +26,11 @@ class Category(StrEnum):
     JEANS = "jeans"
     SKIRT = "skirt"
     DRESS = "dress"
+    SHOES = "shoes"
+    HAT = "hat"
+    BAG = "bag"
+    BELT = "belt"
+    SCARF = "scarf"
 
 
 class Style(StrEnum):
@@ -50,12 +55,14 @@ class Occasion(StrEnum):
 
 
 class Slot(StrEnum):
-    """Место вещи в образе: верх, низ, платье или верхняя одежда."""
+    """Место вещи в образе: верх, низ, платье, верхняя одежда, обувь или аксессуар."""
 
     TOP = "top"
     BOTTOM = "bottom"
     DRESS = "dress"
     OUTER = "outer"
+    SHOES = "shoes"
+    ACCESSORY = "accessory"
 
 
 class Season(StrEnum):
@@ -113,10 +120,17 @@ CATEGORY_ZONES: dict[Category, tuple[BodyZone, ...]] = {
     Category.JEANS: (BodyZone.WAIST, BodyZone.HIPS),
     Category.SKIRT: (BodyZone.WAIST, BodyZone.HIPS),
     Category.DRESS: (BodyZone.CHEST, BodyZone.WAIST, BodyZone.HIPS),
+    # Обувь и аксессуары не сравниваются с обхватами тела (см. ONE_SIZE_CATEGORIES).
+    Category.SHOES: (),
+    Category.HAT: (),
+    Category.BAG: (),
+    Category.BELT: (),
+    Category.SCARF: (),
 }
 
 
-# Место каждой категории в образе. Образ = верх + низ или платье, плюс по желанию верхняя одежда.
+# Место каждой категории в образе. Образ = верх + низ или платье, плюс по желанию
+# верхняя одежда, одна пара обуви и до MAX_ACCESSORIES аксессуаров разных категорий.
 CATEGORY_SLOT: dict[Category, Slot] = {
     Category.TSHIRT: Slot.TOP,
     Category.SHIRT: Slot.TOP,
@@ -126,4 +140,19 @@ CATEGORY_SLOT: dict[Category, Slot] = {
     Category.JEANS: Slot.BOTTOM,
     Category.SKIRT: Slot.BOTTOM,
     Category.DRESS: Slot.DRESS,
+    Category.SHOES: Slot.SHOES,
+    Category.HAT: Slot.ACCESSORY,
+    Category.BAG: Slot.ACCESSORY,
+    Category.BELT: Slot.ACCESSORY,
+    Category.SCARF: Slot.ACCESSORY,
 }
+
+# Сколько аксессуаров (головной убор, сумка, ремень, платок) может быть в одном образе.
+MAX_ACCESSORIES = 2
+
+# Категории без размерной сетки по обхватам тела. Аксессуары — одного размера. У обуви
+# размер зависит от длины стопы, которую сервис не спрашивает, поэтому размер обуви
+# пользователь выбирает по таблице магазина (см. services/size_engine.py).
+ONE_SIZE_CATEGORIES: frozenset[Category] = frozenset(
+    {Category.SHOES, Category.HAT, Category.BAG, Category.BELT, Category.SCARF}
+)
