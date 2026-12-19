@@ -6,14 +6,15 @@
 import type { MeshData } from '../avatar/loft'
 import type { Category } from '../../types/catalog'
 import type { GarmentPart } from './garment'
-import { addClosure } from './closureDetails'
+import { ZIP_METAL, addClosure } from './closureDetails'
+import { addDenimJacketDetails } from './denimJacket'
 import { collarKindFor } from './collars'
 import { addJeansDetails } from './jeansDetails'
 import { curve, patternCanvas, patternPath } from './patternCanvas'
 import { insetOutline, pocketSpecFor, type PocketSpec } from './pocket'
 import { SEAM_LINE, addLine, stitchLine, type TrimBuffer } from './seams'
 import { addSideDetails } from './sideDetails'
-import { titleDetailsFor, type TitleDetails } from './titleDetails'
+import { isDenimJacket, titleDetailsFor, type TitleDetails } from './titleDetails'
 import { across, addCuff, addRib, colorAt, frontLength, tint, vertical } from './trimHelpers'
 import { addButton, addCord } from './trimShapes'
 
@@ -54,19 +55,24 @@ function addShirtFront(buffer: TrimBuffer, mesh: MeshData): void {
  * Накладные карманы по контурам spec: край кармана (шов) и отстрочка внутри. Над входом
  * кармана с клапаном — клапан: шов, строчка и пуговица на острие.
  */
-function addPocketLines(buffer: TrimBuffer, mesh: MeshData, spec: PocketSpec): void {
+function addPocketLines(buffer: TrimBuffer, mesh: MeshData, spec: PocketSpec, denim = false): void {
   if (!mesh.layout) return
   const canvas = patternCanvas(mesh, mesh.layout, spec.edge)
   for (const outline of spec.outlines) {
     addLine(buffer, patternPath(canvas, canvas.front, outline.points, true), SEAM_LINE)
     const stitched = insetOutline(outline.points, 0.5)
-    addLine(buffer, patternPath(canvas, canvas.front, stitched, true), stitchLine(false))
-    if (spec.flaps) addFlap(buffer, mesh, outline.points)
+    addLine(buffer, patternPath(canvas, canvas.front, stitched, true), stitchLine(denim))
+    if (spec.flaps) addFlap(buffer, mesh, outline.points, denim)
   }
 }
 
 /** Клапан над верхом кармана: острый низ, строчка и пуговица на острие. */
-function addFlap(buffer: TrimBuffer, mesh: MeshData, points: PocketSpec['outlines'][0]['points']) {
+function addFlap(
+  buffer: TrimBuffer,
+  mesh: MeshData,
+  points: PocketSpec['outlines'][0]['points'],
+  denim: boolean,
+) {
   if (!mesh.layout) return
   const canvas = patternCanvas(mesh, mesh.layout, 'top')
   // Верх кармана — по крайним точкам контура: у зеркального кармана порядок точек другой.
@@ -86,9 +92,11 @@ function addFlap(buffer: TrimBuffer, mesh: MeshData, points: PocketSpec['outline
     ...SEAM_LINE,
     widthCm: 0.18,
   })
-  addLine(buffer, patternPath(canvas, canvas.front, flap(0.45), true), stitchLine(false))
+  addLine(buffer, patternPath(canvas, canvas.front, flap(0.45), true), stitchLine(denim))
   const [tip] = patternPath(canvas, canvas.front, vertical(middle, left[1] + 3.8, left[1] + 3.8))
-  if (tip) addButton(buffer, tip, 0.5, tint(tip.color, tip.color[0] < 0.5 ? 0.45 : -0.3))
+  // У денима на клапане металлическая пуговица, у рубашки — в тон ткани.
+  const buttonColor = denim ? ZIP_METAL : tip && tint(tip.color, tip.color[0] < 0.5 ? 0.45 : -0.3)
+  if (tip && buttonColor) addButton(buffer, tip, denim ? 0.65 : 0.5, buttonColor)
 }
 
 /** Детали рубашки по частям: перед — планка, пуговицы и карманы, рукава — манжеты. */
@@ -131,6 +139,21 @@ function hoodieDetails(hooded: boolean, details: TitleDetails): GarmentExtras {
       if (pockets) addPocketLines(buffer, mesh, pockets)
       if (hooded && details.closure === 'none') addHoodCords(buffer, mesh)
     } else if (part.kind === 'sleeve' && mesh.layout?.openBottom) addRib(buffer, mesh, 5)
+  }
+}
+
+/**
+ * Джинсовая куртка: металлические пуговицы, нагрудные карманы с клапанами, кокетки,
+ * рельефы, пояс и манжеты с медной строчкой (denimJacket.ts).
+ */
+function denimJacketDetails(details: TitleDetails): GarmentExtras {
+  const pockets = pocketSpecFor(details.pocket)
+  return (buffer, part, mesh) => {
+    if (part.kind === 'torso') {
+      addClosure(buffer, mesh, details.closure)
+      if (pockets) addPocketLines(buffer, mesh, pockets, true)
+    }
+    addDenimJacketDetails(buffer, part, mesh)
   }
 }
 
@@ -211,6 +234,7 @@ function categoryExtras(category: Category, title: string, details: TitleDetails
   const collar = collarKindFor(category, title)
   // Пиджак, жакет, пальто и тренч с лацканами — борт на пуговицах.
   if (category === 'jacket' && collar === 'lapels') return tailoredDetails(tailoredFrontFor(title))
+  if (isDenimJacket(category, title)) return denimJacketDetails(details)
   const byCategory: Partial<Record<Category, GarmentExtras>> = {
     jeans: addJeansDetails,
     shirt: shirtDetails(pocketSpecFor(details.pocket)),

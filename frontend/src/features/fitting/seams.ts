@@ -9,7 +9,6 @@ import {
   length,
   mixPoints,
   normalize,
-  rowPath,
   subtract,
   type SurfacePoint,
   type Vec3,
@@ -217,11 +216,9 @@ function addPartTrims(
   const spec = TRIM_SPECS[fabric]
   const denim = fabric === 'denim'
   if (layout.openBottom) addEdgeRows(buffer, mesh, 'bottom', spec.hemRows, denim)
-  if (part.kind === 'sleeve') {
-    // Пройма: рукав вшит в туловище там, где начинается окат над плечом.
-    if (!layout.openTop) addLine(buffer, rowPath(mesh, layout, layout.lastRow), SEAM_LINE)
-    return
-  }
+  // Пройму рисует сам стык: окат рукава уходит под плечо туловищной детали (shoulderYoke),
+  // а строчка по верхнему кольцу рукава торчала бы из-под плеча белыми «шипами».
+  if (part.kind === 'sleeve') return
   addSideSeams(buffer, mesh, spec, denim)
   if (part.kind === 'torso' && layout.openTop) {
     if (isBottomWear) addWaistband(buffer, mesh, denim)
