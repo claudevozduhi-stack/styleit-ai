@@ -4,13 +4,15 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { Measurements } from '../../types/body'
 import type { Product } from '../../types/catalog'
+import type { SceneAccessory } from '../fitting/accessories/accessoryKinds'
 import type { SceneGarment } from '../fitting/layers'
-import { thumbnailGarment, thumbnailKey, thumbnailMeasurements } from './thumbnailGarment'
+import { thumbnailKey, thumbnailMeasurements, thumbnailSubject } from './thumbnailGarment'
 
-/** Что нарисовать: вещь, фигура и ключ кэша. */
+/** Что нарисовать: вещь одежды или аксессуар (одно из двух), фигура и ключ кэша. */
 export interface ThumbnailJob {
   key: string
-  garment: SceneGarment
+  garment?: SceneGarment
+  accessory?: SceneAccessory
   measurements: Measurements
 }
 
@@ -120,14 +122,14 @@ export function resetThumbnails(): void {
  * возвращает адрес картинки, когда она готова (до этого — null, карточка показывает цвет).
  */
 export function useGarmentThumbnail(product: Product): string | null {
-  const { id, gender, category, color_hex: colorHex, title } = product
+  const { id, gender, category, color_hex: colorHex, title, color_name: colorName } = product
   const key = thumbnailKey(id)
   useEffect(() => {
     requestThumbnail({
       key,
       measurements: thumbnailMeasurements({ gender }),
-      garment: thumbnailGarment({ category, color_hex: colorHex, title }),
+      ...thumbnailSubject({ category, color_hex: colorHex, title, color_name: colorName }),
     })
-  }, [key, gender, category, colorHex, title])
+  }, [key, gender, category, colorHex, title, colorName])
   return useSyncExternalStore(subscribeThumbnails, () => thumbnailUrl(key))
 }

@@ -1,12 +1,20 @@
-// Обувь к образу. В каталоге обуви нет, поэтому на примерке манекен обут в нейтральную
-// пару без бренда, подобранную под вещи: кеды к джинсам и трикотажу, ботинки к пуховику и
-// пальто, балетки к платью и юбке, лоферы к классике. Форму обуви строит shoeMesh.ts по
-// стопе тела. Чистые функции без three.js.
+// Обувь к образу. Если в образе есть пара из каталога, манекен обут в неё: вид — по
+// названию товара (кроссовки, туфли, балетки, босоножки), цвет — цвет товара. Иначе на
+// манекене нейтральная пара без бренда, подобранная под вещи: кеды к джинсам и трикотажу,
+// ботинки к пуховику и пальто, балетки к платью и юбке, лоферы к классике. Форму обуви
+// строит shoeMesh.ts по стопе тела. Чистые функции без three.js.
 import type { Category } from '../../types/catalog'
+import type { SceneAccessory } from './accessories/accessoryKinds'
 import { hexToRgb } from './colors'
 
-/** Вид обуви. */
-export type FootwearKind = 'sneakers' | 'boots' | 'flats' | 'loafers'
+/**
+ * Вид обуви. Туфли и босоножки на каблуке («pumps», «sandals») показываются без подъёма
+ * пятки: поза манекена неизменна, стопа стоит на полу.
+ */
+export type FootwearKind = 'sneakers' | 'boots' | 'flats' | 'loafers' | 'pumps' | 'sandals'
+
+/** Виды нейтральной пары, которую код подбирает к образу без обуви из каталога. */
+export type NeutralFootwearKind = Exclude<FootwearKind, 'pumps' | 'sandals'>
 
 /** Вещь образа, по которой выбирается обувь. */
 export interface FootwearGarment {
@@ -54,7 +62,7 @@ export function isDarkOutfit(garments: readonly FootwearGarment[]): boolean {
 }
 
 /** Вид обуви по вещам образа: верхняя одежда важнее, затем платье или юбка, затем классика. */
-export function footwearKindFor(garments: readonly FootwearGarment[]): FootwearKind {
+export function footwearKindFor(garments: readonly FootwearGarment[]): NeutralFootwearKind {
   const has = (category: Category) => garments.some((garment) => garment.category === category)
   const titled = (pattern: RegExp, category?: Category) =>
     garments.some(
@@ -118,6 +126,86 @@ export function footwearFor(
         upperHex: '#eeece8',
         soleHex: '#f8f7f4',
         upperRoughness: 0.75,
+      }
+  }
+}
+
+/** Вид пары из каталога по названию товара. */
+export function catalogFootwearKind(title: string): FootwearKind {
+  if (/кроссовк|кеды|кед\b/i.test(title)) return 'sneakers'
+  if (/ботин|сапог|челси/i.test(title)) return 'boots'
+  if (/балетк/i.test(title)) return 'flats'
+  if (/босоножк|сандал/i.test(title)) return 'sandals'
+  if (/каблук/i.test(title)) return 'pumps'
+  return 'loafers'
+}
+
+/** Темнее цвета на долю amount: подошва кожаной пары темнее верха. */
+function darker(hex: string, amount: number): string {
+  const [r, g, b] = hexToRgb(hex).map((channel) => Math.round(channel * (1 - amount) * 255))
+  return `#${[r, g, b].map((channel) => (channel ?? 0).toString(16).padStart(2, '0')).join('')}`
+}
+
+/**
+ * Пара из каталога: высота верха и подошвы — по виду обуви, цвет верха — цвет товара.
+ * Кроссовки на светлой резиновой подошве, кожаная обувь — на тёмной.
+ */
+export function catalogFootwear(shoe: Pick<SceneAccessory, 'title' | 'colorHex'>): FootwearSpec {
+  const kind = catalogFootwearKind(shoe.title)
+  const upperHex = shoe.colorHex
+  const suede = /спилк|замш|бархат/i.test(shoe.title)
+  const leatherRoughness = suede ? 0.85 : 0.38
+  switch (kind) {
+    case 'sneakers':
+      return {
+        kind,
+        upperShare: 1.1,
+        soleCm: 2.6,
+        shaftCm: 0,
+        upperHex,
+        soleHex: '#f4f2ee',
+        upperRoughness: suede ? 0.85 : 0.6,
+      }
+    case 'boots':
+      return {
+        kind,
+        upperShare: 1.15,
+        soleCm: 2.4,
+        shaftCm: 12,
+        upperHex,
+        soleHex: '#24201d',
+        upperRoughness: leatherRoughness,
+      }
+    case 'flats':
+    case 'pumps':
+      return {
+        kind,
+        upperShare: kind === 'pumps' ? 0.45 : 0.42,
+        soleCm: 0.7,
+        shaftCm: 0,
+        upperHex,
+        soleHex: darker(upperHex, 0.35),
+        upperRoughness: leatherRoughness,
+      }
+    case 'sandals':
+      return {
+        kind,
+        upperShare: 0.3,
+        soleCm: 0.7,
+        shaftCm: 0,
+        upperHex,
+        soleHex: darker(upperHex, 0.35),
+        upperRoughness: leatherRoughness,
+      }
+    case 'loafers':
+      return {
+        kind,
+        upperShare: 0.66,
+        soleCm: 1.6,
+        shaftCm: 0,
+        upperHex,
+        soleHex: '#241d19',
+        upperRoughness: leatherRoughness,
       }
   }
 }

@@ -3,7 +3,7 @@
 // двубортный пиджак, бомбер до бёдер, брюки клёш, баллоны, укороченные и кюлоты.
 import { describe, expect, it } from 'vitest'
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory } from '../../types/catalog'
 import { buildBodyModel } from '../avatar/sections'
 import { collarKindFor } from './collars'
 import { buildGarment, type GarmentPart } from './garment'
@@ -47,12 +47,12 @@ const option: SizeOption = {
 }
 
 /** Детали вещи на теле. */
-function parts(category: Category, title: string): GarmentPart[] {
+function parts(category: ClothingCategory, title: string): GarmentPart[] {
   return buildGarment(body, category, option, '#888888', 'product', title)
 }
 
 /** Самая низкая высота колец деталей вида kind. */
-function lowest(category: Category, title: string, kind: GarmentPart['kind']): number {
+function lowest(category: ClothingCategory, title: string, kind: GarmentPart['kind']): number {
   const ys = parts(category, title)
     .filter((part) => part.kind === kind)
     .flatMap((part) => part.rings.map((ring) => ring.y))
@@ -60,7 +60,7 @@ function lowest(category: Category, title: string, kind: GarmentPart['kind']): n
 }
 
 /** Самая высокая высота колец туловищной детали. */
-function torsoTop(category: Category, title: string): number {
+function torsoTop(category: ClothingCategory, title: string): number {
   const torso = parts(category, title).find((part) => part.kind === 'torso') as GarmentPart
   return Math.max(...torso.rings.map((ring) => ring.y))
 }

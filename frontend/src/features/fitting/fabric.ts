@@ -16,6 +16,12 @@ export const CATEGORY_FABRIC: Record<Category, FabricKind> = {
   skirt: 'woven',
   dress: 'woven',
   jeans: 'denim',
+  // Обувь, сумки и ремни чаще кожаные, шапки вязаные, платки — тонкая гладкая ткань.
+  shoes: 'leather',
+  hat: 'knit',
+  bag: 'leather',
+  belt: 'leather',
+  scarf: 'woven',
 }
 
 /**

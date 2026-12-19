@@ -6,7 +6,7 @@ import type { Measurements } from '../../types/body'
 import { GarmentThumbnail } from './GarmentThumbnail'
 import {
   STANDARD_FIGURES,
-  thumbnailGarment,
+  thumbnailSubject,
   thumbnailKey,
   thumbnailMeasurements,
 } from './thumbnailGarment'
@@ -27,7 +27,7 @@ import {
 const product = capsule.looks[0]!.items[0]!.product
 
 function job(key: string): ThumbnailJob {
-  return { key, measurements: STANDARD_FIGURES.female, garment: thumbnailGarment(product) }
+  return { key, measurements: STANDARD_FIGURES.female, ...thumbnailSubject(product) }
 }
 
 describe('thumbnailStore', () => {
@@ -90,7 +90,7 @@ describe('GarmentThumbnail', () => {
     render(<GarmentThumbnail product={product} />)
     expect(screen.queryByRole('img')).toBeNull()
     const queued = takeThumbnailJob() as ThumbnailJob
-    expect(queued.garment.colorHex).toBe(product.color_hex)
+    expect(queued.garment?.colorHex).toBe(product.color_hex)
     act(() => resolveThumbnail(queued.key, 'data:image/webp;base64,AAAA'))
     expect(
       screen.getByRole('img', { name: `${product.title}, ${product.color_name}` }),
