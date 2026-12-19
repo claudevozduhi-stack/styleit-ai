@@ -99,17 +99,17 @@ MALE_MUSCLE = {
     "armslegs/r-lowerarm-muscle-incr": 0.5,
     "armslegs/l-upperarm-shoulder-muscle-incr": 0.2,
     "armslegs/r-upperarm-shoulder-muscle-incr": 0.2,
-    "armslegs/l-upperleg-muscle-incr": 0.6,
-    "armslegs/r-upperleg-muscle-incr": 0.6,
+    "armslegs/l-upperleg-muscle-incr": 0.45,
+    "armslegs/r-upperleg-muscle-incr": 0.45,
     "armslegs/l-lowerleg-muscle-incr": 0.4,
     "armslegs/r-lowerleg-muscle-incr": 0.4,
     "torso/torso-muscle-pectoral-incr": 0.4,
 }
-# Прямые ноги у всех фигур (морфы MakeHuman и их доли): колени не сводятся внутрь
-# (X-образные ноги), линия бедро — колено — голень ровная.
+# Ровнее ноги у всех фигур (морф MakeHuman и его доля): колени чуть меньше сводятся внутрь,
+# загиб у колена мягче, а стойка прежняя (полная доля разводила колени наружу).
 STRAIGHT_LEGS = {
-    "armslegs/l-leg-valgus-decr": 0.7,
-    "armslegs/r-leg-valgus-decr": 0.7,
+    "armslegs/l-leg-valgus-decr": 0.2,
+    "armslegs/r-leg-valgus-decr": 0.2,
 }
 # Сухие руки и ноги у всех фигур (морфы «меньше жира» MakeHuman и их доли): тоньше плечо,
 # предплечье, бедро и икра, как у манекена в магазине. Обхват бёдер потом подгоняется под
