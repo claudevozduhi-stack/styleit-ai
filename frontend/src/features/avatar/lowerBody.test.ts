@@ -1,5 +1,5 @@
 // Пропорции низа тела (морфы LOWER_BODY и SLIM_LIMBS в tools/build_body_model.py): таз почти
-// прежний, бедро стройнее, чем до доводки низа, но не «спичка», а обхват бёдер равен мерке.
+// прежний, бедро без лишнего жира, но не «спичка», а обхват бёдер равен мерке.
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { Measurements } from '../../types/body'
@@ -44,12 +44,13 @@ const FIGURES: Figure[] = [
 ]
 
 /**
- * Насколько пропорции могут отойти от прежних. Таз почти не меняется. Бедро стройнее
- * прежнего (с ним манекен выглядел полным), но не больше чем на 5 % обхвата бёдер: иначе
- * между ногами появляется неестественный зазор.
+ * Насколько пропорции могут отойти от прежних. Таз почти не меняется. Бедро без лишнего
+ * жира: не толще прежнего больше чем на 1,5 % обхвата бёдер (у мужской фигуры объём даёт
+ * мышца, а не жир) и не тоньше больше чем на 5 %, иначе между ногами появляется
+ * неестественный зазор.
  */
 const HIP_WIDTH_TO_DEPTH_GAIN = { min: -0.04, max: 0.035 }
-const THIGH_TO_HIPS_GAIN = { min: -0.05, max: 0 }
+const THIGH_TO_HIPS_GAIN = { min: -0.05, max: 0.015 }
 /** Где мерить бедро: доля пути от тазобедренного сустава вниз к колену. */
 const THIGH_SHARE = 0.3
 
@@ -86,7 +87,7 @@ describe('пропорции низа тела', () => {
       expect(gain).toBeLessThan(HIP_WIDTH_TO_DEPTH_GAIN.max)
     })
 
-    it(`бедро стройнее прежнего, но не тонкое: ${m.gender}`, () => {
+    it(`бедро без лишнего объёма, но не тонкое: ${m.gender}`, () => {
       const knee = jointPosition(model, fitted.positions, 'l-knee')[1]
       const thighY = fitted.zoneY.hips - THIGH_SHARE * (fitted.zoneY.hips - knee)
       const thigh = extent(fitted, [PART.legPositiveX], thighY)

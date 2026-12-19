@@ -93,28 +93,28 @@ ATHLETIC = {
 # Мышцы мужской фигуры поверх ATHLETIC (морфы MakeHuman и их доли): заметные плечи, бицепс,
 # предплечья, бёдра, икры и грудные. Вместе с SLIM_LIMBS руки и ноги рельефные, но не толстые.
 MALE_MUSCLE = {
-    "armslegs/l-upperarm-muscle-incr": 0.45,
-    "armslegs/r-upperarm-muscle-incr": 0.45,
-    "armslegs/l-lowerarm-muscle-incr": 0.35,
-    "armslegs/r-lowerarm-muscle-incr": 0.35,
-    "armslegs/l-upperarm-shoulder-muscle-incr": 0.35,
-    "armslegs/r-upperarm-shoulder-muscle-incr": 0.35,
-    "armslegs/l-upperleg-muscle-incr": 0.3,
-    "armslegs/r-upperleg-muscle-incr": 0.3,
+    "armslegs/l-upperarm-muscle-incr": 0.7,
+    "armslegs/r-upperarm-muscle-incr": 0.7,
+    "armslegs/l-lowerarm-muscle-incr": 0.5,
+    "armslegs/r-lowerarm-muscle-incr": 0.5,
+    "armslegs/l-upperarm-shoulder-muscle-incr": 0.2,
+    "armslegs/r-upperarm-shoulder-muscle-incr": 0.2,
+    "armslegs/l-upperleg-muscle-incr": 0.8,
+    "armslegs/r-upperleg-muscle-incr": 0.8,
     "armslegs/l-lowerleg-muscle-incr": 0.4,
     "armslegs/r-lowerleg-muscle-incr": 0.4,
-    "torso/torso-muscle-pectoral-incr": 0.3,
+    "torso/torso-muscle-pectoral-incr": 0.4,
 }
 # Сухие руки и ноги у всех фигур (морфы «меньше жира» MakeHuman и их доли): тоньше плечо,
 # предплечье, бедро и икра, как у манекена в магазине. Обхват бёдер потом подгоняется под
 # мерку, поэтому верх бедра у таза остаётся по мерке, а стройнее становится нога ниже.
 SLIM_LIMBS = {
-    "armslegs/l-upperarm-fat-decr": 0.8,
-    "armslegs/r-upperarm-fat-decr": 0.8,
+    "armslegs/l-upperarm-fat-decr": 0.6,
+    "armslegs/r-upperarm-fat-decr": 0.6,
     "armslegs/l-lowerarm-fat-decr": 0.6,
     "armslegs/r-lowerarm-fat-decr": 0.6,
-    "armslegs/l-upperleg-fat-decr": 0.6,
-    "armslegs/r-upperleg-fat-decr": 0.6,
+    "armslegs/l-upperleg-fat-decr": 0.3,
+    "armslegs/r-upperleg-fat-decr": 0.3,
     "armslegs/l-lowerleg-fat-decr": 0.8,
     "armslegs/r-lowerleg-fat-decr": 0.8,
 }

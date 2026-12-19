@@ -40,6 +40,8 @@ export const DEFAULT_INSEAM_SHARE = 0.47
 const FIT_ITERATIONS = 4
 /** Ширина зоны (доля роста), в которой масштабируется сечение, чтобы добрать остаток обхвата. */
 const ZONE_SIGMA_SHARE = 0.035
+/** Во сколько раз шире зона масштаба бёдер вниз от их уровня (по бедру к колену). */
+const HIPS_SIGMA_BELOW_FACTOR = 3
 /** Проходы точной доводки обхватов масштабом сечений. */
 const SCALE_PASSES = 4
 
@@ -257,11 +259,13 @@ function scaleZone(
   ratio: number,
   sigma: number,
   wanted: ReadonlySet<number>,
+  sigmaBelow = sigma,
 ): void {
   for (let vertex = 0; vertex < model.vertexCount; vertex += 1) {
     if (!wanted.has(model.parts[vertex] as number)) continue
     const y = positions[vertex * 3 + 1] as number
-    const factor = 1 + (ratio - 1) * Math.exp(-(((y - zoneY) / sigma) ** 2))
+    const spread = y < zoneY ? sigmaBelow : sigma
+    const factor = 1 + (ratio - 1) * Math.exp(-(((y - zoneY) / spread) ** 2))
     positions[vertex * 3] = (positions[vertex * 3] as number) * factor
     positions[vertex * 3 + 2] = (positions[vertex * 3 + 2] as number) * factor
   }
@@ -298,7 +302,18 @@ export function fitHuman(model: HumanModel, m: Measurements): FittedHuman {
         zone === 'hips'
           ? new Set<number>([PART.torso, PART.legPositiveX, PART.legNegativeX])
           : new Set<number>([PART.torso])
-      scaleZone(model, positions, measured.y[zone], target / measured.girth[zone], sigma, wanted)
+      // Ниже уровня бёдер масштаб затухает медленнее: бедро плавно сужается к колену, а не
+      // проваливается внутрь сразу под тазом.
+      const below = zone === 'hips' ? sigma * HIPS_SIGMA_BELOW_FACTOR : sigma
+      scaleZone(
+        model,
+        positions,
+        measured.y[zone],
+        target / measured.girth[zone],
+        sigma,
+        wanted,
+        below,
+      )
     }
   }
   return { positions, heightCm: m.heightCm, zoneY: measure(model, positions, m.heightCm).y }
