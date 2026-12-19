@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { Swatch } from '../../components/Swatch'
 import type { Confidence, LookItem } from '../../types/analysis'
 import { GarmentThumbnail } from './GarmentThumbnail'
-import { formatKzt } from './labels'
+import { formatCheckDate, formatKzt } from './labels'
 
 const CONFIDENCE_LABELS: Record<Confidence, string> = {
   high: 'точно подходит',
@@ -63,6 +63,15 @@ export function ItemCard({ item }: { item: LookItem }) {
             {formatKzt(product.price_kzt)}
           </span>
         </div>
+        {/* Цена собрана вручную или скриптом сверки на дату проверки, актуальная — в магазине. */}
+        <p className="text-xs text-stone">
+          {product.in_stock === false ? (
+            <span className="mr-2 rounded-sm bg-ink px-1.5 py-0.5 font-medium text-white">
+              Нет в наличии
+            </span>
+          ) : null}
+          Цена на {formatCheckDate(product.collected_at)}, актуальная — в магазине
+        </p>
         <p className="flex items-center gap-2 text-sm text-stone">
           <Swatch color={product.color_hex} label={product.color_name} size="sm" />
           {product.color_name} · {product.store}

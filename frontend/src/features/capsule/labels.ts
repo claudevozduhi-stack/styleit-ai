@@ -24,6 +24,12 @@ export function formatKzt(value: number): string {
   return `${new Intl.NumberFormat('ru-RU').format(value)} ₸`
 }
 
+/** Дата проверки цены из ISO-строки API: 2026-11-24 → 24.11.2026 (без сдвига часового пояса). */
+export function formatCheckDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+  return match ? `${match[3]}.${match[2]}.${match[1]}` : isoDate
+}
+
 /** Русские названия категорий одежды, обуви и аксессуаров. */
 export const CATEGORY_LABELS: Record<Category, string> = {
   tshirt: 'Футболка',

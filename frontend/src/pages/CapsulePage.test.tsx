@@ -38,6 +38,17 @@ describe('CapsulePage', () => {
       'href',
       '/fitting/1',
     )
+    expect(screen.getByText(/Цена на 24\.11\.2026/)).toBeInTheDocument()
+    expect(screen.queryByText('Нет в наличии')).not.toBeInTheDocument()
+  })
+
+  it('помечает вещь, которую магазин снял с продажи', () => {
+    const look = capsule.looks[0]!
+    const item = look.items[0]!
+    const soldOut = { ...item, product: { ...item.product, in_stock: false } }
+    saveCapsule({ ...capsule, looks: [{ ...look, items: [soldOut] }] })
+    renderPage()
+    expect(screen.getByText('Нет в наличии')).toBeInTheDocument()
   })
 
   it('под вещами показывает лучшие образы со ссылкой на весь образ', () => {

@@ -40,6 +40,7 @@ export const capsule: Capsule = {
             season: 'all',
             product_url: 'https://example.com/p/1',
             collected_at: '2026-11-24',
+            in_stock: true,
           },
         },
       ],

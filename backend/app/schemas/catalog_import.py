@@ -88,6 +88,8 @@ class ProductRow(BaseModel):
     season: Season
     product_url: HttpUrl
     collected_at: date
+    # Колонка in_stock: true/false. Без колонки товар считается доступным.
+    in_stock: bool = True
 
     @field_validator("style_tags", mode="before")
     @classmethod

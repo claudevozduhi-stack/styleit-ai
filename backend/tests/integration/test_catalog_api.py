@@ -32,6 +32,15 @@ def test_catalog_sorted_by_price(client: TestClient) -> None:
     assert body["items"][0]["store"] == "Тестовый магазин"
 
 
+def test_catalog_hides_out_of_stock_products(client: TestClient) -> None:
+    body = client.get("/catalog", params={"limit": 50}).json()
+    titles = {item["title"] for item in body["items"]}
+    # В фикстуре 5 товаров, один снят с продажи: его нельзя ни показать, ни рекомендовать.
+    assert "Футболка снятая с продажи" not in titles
+    assert all(item["in_stock"] for item in body["items"])
+    assert body["items"][0]["collected_at"] == "2026-11-24"
+
+
 def test_catalog_filters(client: TestClient) -> None:
     body = client.get("/catalog", params={"style": "street"}).json()
     assert [item["title"] for item in body["items"]] == [

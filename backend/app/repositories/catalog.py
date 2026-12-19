@@ -19,6 +19,8 @@ class CatalogFilter:
     gender: Gender | None = None
     style: Style | None = None
     max_price: int | None = None
+    # По умолчанию снятые с продажи вещи не показываются и не рекомендуются.
+    in_stock_only: bool = True
 
 
 def _apply_filter(query: Select[Product], flt: CatalogFilter) -> Select[Product]:
@@ -33,6 +35,8 @@ def _apply_filter(query: Select[Product], flt: CatalogFilter) -> Select[Product]
     if flt.style is not None:
         # Теги хранятся строкой "casual,office"; ищем точное совпадение элемента списка.
         query = query.where(func.instr("," + Product.style_tags + ",", f",{flt.style.value},") > 0)
+    if flt.in_stock_only:
+        query = query.where(Product.in_stock.is_(True))
     if flt.max_price is not None:
         query = query.where(Product.price_kzt <= flt.max_price)
     return query
@@ -81,4 +85,5 @@ def to_product_out(product: Product) -> ProductOut:
         season=Season(product.season),
         product_url=product.product_url,
         collected_at=product.collected_at,
+        in_stock=product.in_stock,
     )
