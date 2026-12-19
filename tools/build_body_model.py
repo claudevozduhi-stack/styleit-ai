@@ -12,7 +12,8 @@
 - центры суставов (joint-*): по ним фронтенд находит уровни колена, локтя, плеча и т. д.;
 - морфы: пол (поровну из трёх этнических вариантов, чтобы тело не изображало конкретную
   внешность, с подтянутым тонусом мышц — MUSCLE_TONE, доводкой лица и кистей —
-  REFINEMENTS, пропорциями низа — LOWER_BODY, спортивным рельефом — ATHLETIC — и сухими
+  REFINEMENTS, пропорциями низа — LOWER_BODY, спортивным рельефом — ATHLETIC, мышцами мужской фигуры —
+  MALE_MUSCLE — и сухими
   руками и ногами — SLIM_LIMBS), вес, обхваты груди, талии и бёдер; пропорции — обычные человеческие из
   MakeHuman, без «модельных» морфов;
 - номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей;
@@ -63,7 +64,7 @@ MEASURES = ("bust", "waist", "hips")
 # Мышечный тонус: доля морфа «максимум мышц» MakeHuman поверх среднего тонуса. Подтянутая,
 # но не массивная фигура: полный морф делал плечи и руки слишком объёмными, и манекен
 # казался полным (обхваты груди, талии и бёдер всё равно подгоняются под мерки).
-MUSCLE_TONE = {"female": 0.5, "male": 0.8}
+MUSCLE_TONE = {"female": 0.5, "male": 1.0}
 # Пропорции низа у всех фигур (морфы MakeHuman и их доли): чуть меньше ягодицы и чуть больше
 # мышц верха бедра — анатомичный рельеф, а не простое расширение ноги. Доли небольшие, чтобы
 # фигура оставалась близкой к обычной. Обхват бёдер потом подгоняется под мерку, поэтому
@@ -88,6 +89,21 @@ ATHLETIC = {
     "armslegs/r-lowerleg-muscle-incr": 0.15,
     "torso/torso-muscle-dorsi-incr": 0.2,
     "torso/torso-vshape-incr": 0.1,
+}
+# Мышцы мужской фигуры поверх ATHLETIC (морфы MakeHuman и их доли): заметные плечи, бицепс,
+# предплечья, бёдра, икры и грудные. Вместе с SLIM_LIMBS руки и ноги рельефные, но не толстые.
+MALE_MUSCLE = {
+    "armslegs/l-upperarm-muscle-incr": 0.45,
+    "armslegs/r-upperarm-muscle-incr": 0.45,
+    "armslegs/l-lowerarm-muscle-incr": 0.35,
+    "armslegs/r-lowerarm-muscle-incr": 0.35,
+    "armslegs/l-upperarm-shoulder-muscle-incr": 0.35,
+    "armslegs/r-upperarm-shoulder-muscle-incr": 0.35,
+    "armslegs/l-upperleg-muscle-incr": 0.3,
+    "armslegs/r-upperleg-muscle-incr": 0.3,
+    "armslegs/l-lowerleg-muscle-incr": 0.4,
+    "armslegs/r-lowerleg-muscle-incr": 0.4,
+    "torso/torso-muscle-pectoral-incr": 0.3,
 }
 # Сухие руки и ноги у всех фигур (морфы «меньше жира» MakeHuman и их доли): тоньше плечо,
 # предплечье, бедро и икра, как у манекена в магазине. Обхват бёдер потом подгоняется под
@@ -432,6 +448,9 @@ def build_targets() -> dict[str, dict[int, Vec]]:
             **ATHLETIC,
             **SLIM_LIMBS,
         }.items():
+            shaped = add_targets(shaped, load_target(f"{name}.target"), share)
+        # У мужской фигуры мышцы рук и ног прибавляются к общим долям (те же морфы).
+        for name, share in (MALE_MUSCLE if gender == "male" else {}).items():
             shaped = add_targets(shaped, load_target(f"{name}.target"), share)
         targets[f"{gender}"] = shaped
         for weight in ("min", "max"):
