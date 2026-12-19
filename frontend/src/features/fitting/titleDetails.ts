@@ -10,7 +10,8 @@ import { isCardigan } from './neckline'
  * Застёжка по середине переда: молния во всю длину, короткая молния, пуговицы, короткая
  * планка поло на пуговицах, кнопки.
  */
-export type Closure = 'none' | 'zip' | 'quarterZip' | 'buttons' | 'placket' | 'snaps'
+export type Closure =
+  'none' | 'zip' | 'quarterZip' | 'buttons' | 'placket' | 'snaps' | 'metalButtons'
 
 /** Карманы: кенгуру, два кармана по бокам от молнии, один нагрудный, два накладных. */
 export type PocketKind = 'none' | 'kangaroo' | 'split' | 'chest' | 'patchPair'
@@ -55,6 +56,17 @@ export const POLO_TITLE = /(?<![а-яё])поло(?![а-яё])|polo/i
 /** Пальто, тренч и пиджак застёгиваются на пуговицы, а не на молнию. */
 const BUTTONED_JACKET = /пальто|тренч|пиджак|жакет|блейзер|coat|trench|blazer/i
 
+/** Деним в названии (как в fabric.ts). */
+const DENIM_TITLE = /джинс|деним|denim/i
+
+/**
+ * Джинсовая куртка классического кроя: на металлических пуговицах, с двумя нагрудными
+ * карманами под клапанами и кокеткой. Бомбер и куртка на молнии из денима — другой крой.
+ */
+export function isDenimJacket(category: Category, title = ''): boolean {
+  return category === 'jacket' && DENIM_TITLE.test(title) && !/бомбер|bomber|молни|zip/i.test(title)
+}
+
 /** Короткая молния у горловины: у свитшота, джемпера и «воротника на молнии». */
 const SHORT_ZIP = /свитшот|джемпер|свитер|воротник\S*\s+на\s+молни/i
 
@@ -72,11 +84,12 @@ function closureFor(category: Category, title: string): Closure {
   if (isCardigan(category, title) || (category === 'hoodie' && /жакет/i.test(title))) {
     return 'buttons'
   }
+  if (isDenimJacket(category, title)) return 'metalButtons'
   if (category === 'jacket') return BUTTONED_JACKET.test(title) ? 'buttons' : 'zip'
   return 'none'
 }
 
-/** Карманы по названию и застёжке. */
+/** Карманы по категории, названию и застёжке. */
 function pocketFor(category: Category, title: string, closure: Closure): PocketKind {
   if (/кенгуру|kangaroo/i.test(title)) return 'kangaroo'
   if (category === 'shirt') {
@@ -84,6 +97,8 @@ function pocketFor(category: Category, title: string, closure: Closure): PocketK
     if (/нагрудн/i.test(title)) return 'chest'
     return 'none'
   }
+  // Джинсовая куртка — два нагрудных кармана с клапанами, как у рубашки.
+  if (isDenimJacket(category, title)) return 'patchPair'
   if (category !== 'hoodie') return 'none'
   // Худи с капюшоном без застёжки — карман-кенгуру; на молнии — два кармана по бокам.
   // Свитшот, кардиган и олимпийка со стойкой без слов о кармане — без накладного кармана.

@@ -1,8 +1,12 @@
 // Типы каталога — зеркало схем бэкенда (backend/app/schemas/catalog.py и app/core/vocab.py).
 
 export type Gender = 'female' | 'male' | 'unisex'
-export type Category =
+/** Категории одежды: строятся по выкройке на манекене и подбираются по размерной сетке. */
+export type ClothingCategory =
   'tshirt' | 'shirt' | 'hoodie' | 'jacket' | 'trousers' | 'jeans' | 'skirt' | 'dress'
+/** Обувь и аксессуары: без сетки по обхватам, на манекене — отдельные 3D-модели. */
+export type AccessoryCategory = 'shoes' | 'hat' | 'bag' | 'belt' | 'scarf'
+export type Category = ClothingCategory | AccessoryCategory
 export type Style = 'casual' | 'office' | 'sport' | 'evening' | 'street'
 export type Season = 'summer' | 'demi' | 'winter' | 'all'
 

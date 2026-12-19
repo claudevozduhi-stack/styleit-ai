@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory } from '../../types/catalog'
 import { fitHuman } from '../avatar/humanFit'
 import { humanBodyModel } from '../avatar/humanSections'
 import type { MeshData } from '../avatar/loft'
@@ -42,7 +42,7 @@ const option: SizeOption = {
 }
 
 /** Сетки вещи: туловище (после отодвигания от тела) и детали у горловины. */
-function scene(category: Category, title = '') {
+function scene(category: ClothingCategory, title = '') {
   const parts = buildGarment(body, category, option, '#6b1f2e', 'product', title)
   return garmentSceneData(parts, category, title, body)
 }

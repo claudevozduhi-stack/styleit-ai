@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 import app.models  # noqa: F401  (регистрирует таблицы в Base.metadata)
 from app.core.config import BACKEND_DIR
 from app.core.db import Base, build_engine
+from app.core.vocab import ONE_SIZE_CATEGORIES
 from app.models import Brand, Product, SizeChart, Store
 from app.schemas.catalog_import import ProductRow, SizeChartRow, StoreRow
 
@@ -79,7 +80,11 @@ def parse_catalog(data_dir: Path) -> ParsedCatalog:
 
 
 def check_references(parsed: ParsedCatalog) -> None:
-    """Проверяет связи: магазины существуют, у каждого товара есть размерная сетка."""
+    """Проверяет связи: магазины существуют, у каждого товара есть размерная сетка.
+
+    Обувь и аксессуары (ONE_SIZE_CATEGORIES) сетки по обхватам не имеют: для них сетка
+    не требуется, а строки сетки с такими категориями считаются ошибкой.
+    """
     store_names = {store.name for store in parsed.stores}
     if len(store_names) != len(parsed.stores):
         parsed.errors.append("stores.csv: названия магазинов повторяются")
@@ -90,6 +95,10 @@ def check_references(parsed: ParsedCatalog) -> None:
         if row.store not in store_names:
             parsed.errors.append(f"size_charts.csv: неизвестный магазин «{row.store}»")
         size_key = (row.store, row.brand, row.category, row.gender, row.size_label)
+        if row.category in ONE_SIZE_CATEGORIES:
+            parsed.errors.append(
+                f"size_charts.csv: у категории «{row.category.value}» нет сетки по обхватам"
+            )
         if size_key in seen_sizes:
             parsed.errors.append(f"size_charts.csv: размер повторяется: {' / '.join(size_key)}")
         seen_sizes.add(size_key)
@@ -100,6 +109,8 @@ def check_references(parsed: ParsedCatalog) -> None:
             parsed.errors.append(
                 f"products.csv: «{product.title}»: неизвестный магазин «{product.store}»"
             )
+        if product.category in ONE_SIZE_CATEGORIES:
+            continue
         if (product.store, product.brand, product.category, product.gender) not in chart_keys:
             parsed.errors.append(
                 f"products.csv: «{product.title}»: нет размерной сетки для "

@@ -8,6 +8,12 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { buildBodyModel } from '../avatar/sections'
+import { fitHuman } from '../avatar/humanFit'
+import { humanBodyModel } from '../avatar/humanSections'
+import type { AccessoryPiece, SceneAccessory } from '../fitting/accessories/accessoryKinds'
+import { Accessories } from '../fitting/accessories/AccessoryMeshes'
+import { humanModelQuery } from '../fitting/preload'
+import { accessoryThumbnailPieces } from './thumbnailAccessory'
 import { fabricFor } from '../fitting/fabric'
 import { fabricMapsQuery } from '../fitting/fabricMaps'
 import { StudioEnvironment } from '../fitting/FittingScene'
@@ -16,7 +22,7 @@ import { buildOutfit } from '../fitting/layers'
 import { outfitSceneData, type GarmentSceneData } from '../fitting/scene'
 import { CM_TO_M } from '../fitting/studio'
 import { pressFlat, smoothParts } from './flatLay'
-import { frameGarment, garmentBounds, type Framing } from './thumbnailGarment'
+import { frameGarment, garmentBounds, meshBounds, type Framing } from './thumbnailGarment'
 import {
   failThumbnail,
   hasQueuedThumbnail,
@@ -35,11 +41,32 @@ const FRAME_DPR = 2
 /** Сжатие картинки (WebP); браузеры без WebP вернут PNG. */
 const IMAGE_QUALITY = 0.9
 
-/** Подготовленный кадр: вещь, её сетки и положение камеры. */
+/** Подготовленный кадр: вещь одежды или детали аксессуара и положение камеры. */
 interface Shot {
   job: ThumbnailJob
-  data: GarmentSceneData
+  data: GarmentSceneData | null
+  pieces: AccessoryPiece[]
   framing: Framing
+}
+
+/**
+ * Кадр обуви или аксессуара: обувь строится по стопе тела MakeHuman (у процедурной фигуры
+ * стоп нет), остальное — на процедурной фигуре стандартного размера.
+ */
+async function prepareAccessoryShot(
+  job: ThumbnailJob,
+  accessory: SceneAccessory,
+  queryClient: QueryClient,
+): Promise<Shot> {
+  let body = buildBodyModel(job.measurements)
+  if (accessory.category === 'shoes') {
+    const model = await queryClient.ensureQueryData(humanModelQuery())
+    body = humanBodyModel(model, fitHuman(model, job.measurements))
+  }
+  const pieces = accessoryThumbnailPieces(body, accessory)
+  const bounds = meshBounds(pieces.map((piece) => piece.data))
+  if (!bounds) throw new Error(`У предмета ${job.key} нет сеток для миниатюры`)
+  return { job, data: null, pieces, framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT) }
 }
 
 /**
@@ -48,7 +75,9 @@ interface Shot {
  * заломы, сжимает её по глубине (вещь как будто ни на ком не надета) и наводит камеру.
  */
 async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise<Shot> {
-  const { garment } = job
+  const { garment, accessory } = job
+  if (accessory) return prepareAccessoryShot(job, accessory, queryClient)
+  if (!garment) throw new Error(`Для миниатюры ${job.key} не задана вещь`)
   try {
     await queryClient.ensureQueryData(fabricMapsQuery(fabricFor(garment.category, garment.title)))
   } catch (error) {
@@ -62,7 +91,7 @@ async function prepareShot(job: ThumbnailJob, queryClient: QueryClient): Promise
   const data = worn ? pressFlat(worn) : null
   const bounds = data ? garmentBounds(data) : null
   if (!data || !bounds) throw new Error(`У вещи ${job.key} нет сеток для миниатюры`)
-  return { job, data, framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT) }
+  return { job, data, pieces: [], framing: frameGarment(bounds, FRAME_WIDTH / FRAME_HEIGHT) }
 }
 
 /**
@@ -174,7 +203,10 @@ export default function ThumbnailStudio() {
           <>
             <PackshotLights />
             <group scale={CM_TO_M}>
-              <GarmentGroup data={shot.data} garment={shot.job.garment} colorMode="product" />
+              {shot.data && shot.job.garment && (
+                <GarmentGroup data={shot.data} garment={shot.job.garment} colorMode="product" />
+              )}
+              <Accessories pieces={shot.pieces} />
             </group>
             <Snapshot key={shot.job.key} shot={shot} onCapture={capture} />
           </>

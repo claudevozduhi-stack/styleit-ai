@@ -7,7 +7,10 @@ import { outfitHarmony, paletteCloseness } from './colorHarmony'
 import { CATEGORY_LABELS } from './labels'
 
 /** Место вещи в образе; совпадает с CATEGORY_SLOT бэкенда (app/core/vocab.py). */
-export type Slot = 'top' | 'bottom' | 'dress' | 'outer'
+export type Slot = 'top' | 'bottom' | 'dress' | 'outer' | 'shoes' | 'accessory'
+
+/** Сколько аксессуаров разных категорий может быть в образе (MAX_ACCESSORIES бэкенда). */
+export const MAX_ACCESSORIES = 2
 
 export const CATEGORY_SLOT: Record<Category, Slot> = {
   tshirt: 'top',
@@ -18,10 +21,25 @@ export const CATEGORY_SLOT: Record<Category, Slot> = {
   jeans: 'bottom',
   skirt: 'bottom',
   dress: 'dress',
+  shoes: 'shoes',
+  hat: 'accessory',
+  bag: 'accessory',
+  belt: 'accessory',
+  scarf: 'accessory',
 }
 
-/** Порядок слоёв снизу вверх: низ или платье, затем верх, затем верхняя одежда. */
-export const SLOT_LAYER: Record<Slot, number> = { bottom: 0, dress: 0, top: 1, outer: 2 }
+/**
+ * Порядок вещей снизу вверх: низ или платье, затем верх, затем верхняя одежда; обувь и
+ * аксессуары — после одежды (на манекене они строятся отдельно от слоёв ткани).
+ */
+export const SLOT_LAYER: Record<Slot, number> = {
+  bottom: 0,
+  dress: 0,
+  top: 1,
+  outer: 2,
+  shoes: 3,
+  accessory: 4,
+}
 
 /** Готовый образ для показа под капсулой. */
 export interface Outfit {
@@ -69,17 +87,30 @@ export function outfitId(items: LookItem[]): string {
     .join('-')
 }
 
-/** Состав допустим: верх + низ или одно платье, плюс не больше одной верхней одежды. */
+/**
+ * Состав допустим: верх + низ или одно платье, плюс не больше одной верхней одежды, одной
+ * пары обуви и MAX_ACCESSORIES аксессуаров разных категорий.
+ */
 export function isValidOutfit(items: LookItem[]): boolean {
   const count = (slot: Slot) =>
     items.filter((item) => CATEGORY_SLOT[item.product.category] === slot).length
-  if (count('outer') > 1) return false
+  if (count('outer') > 1 || count('shoes') > 1) return false
+  const accessories = items
+    .filter((item) => CATEGORY_SLOT[item.product.category] === 'accessory')
+    .map((item) => item.product.category)
+  if (accessories.length > MAX_ACCESSORIES || new Set(accessories).size !== accessories.length) {
+    return false
+  }
   const pair = count('top') === 1 && count('bottom') === 1 && count('dress') === 0
   const dress = count('dress') === 1 && count('top') === 0 && count('bottom') === 0
   return pair || dress
 }
 
-/** Все допустимые сочетания вещей: (верх × низ или платье) × (без куртки или с курткой). */
+/**
+ * Все допустимые сочетания одежды: (верх × низ или платье) × (без куртки или с курткой).
+ * К каждому сочетанию добавляются лучшие к нему обувь и аксессуары (см. completeOutfit):
+ * перебор всех пар и сумок дал бы сотни почти одинаковых образов.
+ */
 export function combineOutfits(items: LookItem[]): LookItem[][] {
   const bySlot = (slot: Slot) =>
     items.filter((item) => CATEGORY_SLOT[item.product.category] === slot)
@@ -88,7 +119,47 @@ export function combineOutfits(items: LookItem[]): LookItem[][] {
     ...bySlot('dress').map((dress) => [dress]),
   ]
   const outerOptions: (LookItem | null)[] = [null, ...bySlot('outer')]
-  return bases.flatMap((base) => outerOptions.map((outer) => (outer ? [...base, outer] : base)))
+  const extras = [...bySlot('shoes'), ...bySlot('accessory')]
+  return bases.flatMap((base) =>
+    outerOptions.map((outer) => completeOutfit(outer ? [...base, outer] : base, extras)),
+  )
+}
+
+/** Насколько вещь подходит к образу: общий стиль и сочетание цвета с вещами образа. */
+function extraFit(outfit: LookItem[], extra: LookItem): number {
+  const styles = new Set(outfit.flatMap((item) => item.product.style_tags))
+  const sharesStyle = extra.product.style_tags.some((style) => styles.has(style)) ? 1 : 0
+  const harmony = outfitHarmony([
+    ...outfit.map((item) => item.product.color_hex),
+    extra.product.color_hex,
+  ])
+  return 0.5 * sharesStyle + 0.5 * harmony
+}
+
+/** Ниже этого обувь и аксессуар к образу не добавляются: они бы его испортили. */
+const EXTRA_FIT_THRESHOLD = 0.5
+
+/**
+ * Дополняет образ из одежды: лучшая пара обуви и до MAX_ACCESSORIES лучших аксессуаров
+ * разных категорий, если они подходят по стилю и цвету.
+ */
+export function completeOutfit(outfit: LookItem[], extras: LookItem[]): LookItem[] {
+  const ranked = extras
+    .map((extra) => ({ extra, fit: extraFit(outfit, extra) }))
+    .filter(({ fit }) => fit >= EXTRA_FIT_THRESHOLD)
+    .sort(
+      (first, second) =>
+        second.fit - first.fit || first.extra.product.price_kzt - second.extra.product.price_kzt,
+    )
+  const shoes = ranked.find(({ extra }) => extra.product.category === 'shoes')?.extra
+  const accessories: LookItem[] = []
+  for (const { extra } of ranked) {
+    const { category } = extra.product
+    if (CATEGORY_SLOT[category] !== 'accessory') continue
+    if (accessories.some((item) => item.product.category === category)) continue
+    if (accessories.length < MAX_ACCESSORIES) accessories.push(extra)
+  }
+  return [...outfit, ...(shoes ? [shoes] : []), ...accessories]
 }
 
 /** Доля стилей, общих для всех вещей: 1 — у всех вещей есть общий стиль. */
@@ -149,11 +220,22 @@ function reasonsFor(parts: OutfitScoreParts, hasPalette: boolean): string[] {
 }
 
 /** Порядок вещей в названии образа: верх или платье, низ, верхняя одежда. */
-const TITLE_ORDER: Record<Slot, number> = { top: 0, dress: 0, bottom: 1, outer: 2 }
+const TITLE_ORDER: Record<Slot, number> = {
+  top: 0,
+  dress: 0,
+  bottom: 1,
+  outer: 2,
+  shoes: 3,
+  accessory: 4,
+}
 
-/** Название собранного кодом образа из категорий вещей: «Футболка, джинсы и куртка». */
+/**
+ * Название собранного кодом образа из категорий одежды: «Футболка, джинсы и куртка».
+ * Обувь и аксессуары в название не входят, иначе оно не помещается на карточку.
+ */
 export function outfitTitle(items: LookItem[]): string {
-  const names = [...items]
+  const names = items
+    .filter((item) => SLOT_LAYER[CATEGORY_SLOT[item.product.category]] <= SLOT_LAYER.outer)
     .sort(
       (first, second) =>
         TITLE_ORDER[CATEGORY_SLOT[first.product.category]] -

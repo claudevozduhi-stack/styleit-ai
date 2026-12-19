@@ -12,6 +12,10 @@
    штрафуется сильнее свободной: вещь чуть больше носить можно, меньше — нет.
 5. Рекомендуется размер с минимальным штрафом.
 
+Обувь и аксессуары (ONE_SIZE_CATEGORIES) не сравниваются с обхватами: у них одна
+условная строка «сетки» без зон (one_size_rows), посадка всегда «в самый раз», а
+пояснение говорит, как выбрать размер в магазине.
+
 Модуль не обращается к БД: на вход подаются строки сетки, что упрощает тесты.
 """
 
@@ -28,6 +32,13 @@ TIGHT_PENALTY = 1.5  # тесно хуже, чем свободно
 HEIGHT_WEIGHT = 0.3  # рост влияет на длину, но слабее обхватов
 MEDIUM_CONFIDENCE_EXCESS_CM = 3.0  # до этого выхода за допуск уверенность средняя
 
+ONE_SIZE_LABEL = "единый"  # аксессуары одного размера
+SHOE_SIZE_LABEL = "по стопе"  # размер обуви выбирается по длине стопы в таблице магазина
+ONE_SIZE_NOTE = "Аксессуар одного размера, подбирать размер не нужно."
+SHOE_SIZE_NOTE = (
+    "Мерку стопы мы не спрашиваем: выберите размер обуви по длине стопы в таблице магазина."
+)
+
 
 @dataclass(frozen=True)
 class SizeRow:
@@ -36,6 +47,12 @@ class SizeRow:
     size_label: str
     size_order: int
     ranges: dict[BodyZone, tuple[float, float]]
+
+
+def one_size_rows(category: Category) -> list[SizeRow]:
+    """Условная «сетка» обуви или аксессуара: одна строка без зон обхватов."""
+    label = SHOE_SIZE_LABEL if category == Category.SHOES else ONE_SIZE_LABEL
+    return [SizeRow(size_label=label, size_order=1, ranges={})]
 
 
 def body_value(m: MeasurementsIn, zone: BodyZone) -> float:
@@ -128,6 +145,10 @@ def pick_best(options: Sequence[SizeOption]) -> SizeOption:
 
 def describe(best: SizeOption, options: Sequence[SizeOption]) -> tuple[Confidence, str]:
     """Определяет уверенность и формирует пояснение для пользователя."""
+    if best.size_label == SHOE_SIZE_LABEL and not best.zones:
+        return Confidence.HIGH, SHOE_SIZE_NOTE
+    if best.size_label == ONE_SIZE_LABEL and not best.zones:
+        return Confidence.HIGH, ONE_SIZE_NOTE
     off = [zone for zone in best.zones if zone.fit != Fit.GOOD and zone.zone != BodyZone.HEIGHT]
     if not off:
         return Confidence.HIGH, f"Размер {best.size_label} подходит по всем меркам."

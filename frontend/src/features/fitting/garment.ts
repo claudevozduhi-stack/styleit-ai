@@ -1,7 +1,7 @@
 // Одежда как смещение поверхности манекена наружу на запас из размерной сетки.
 // Запас в зоне = (середина диапазона размера − мерка тела) + базовый запас фасона.
 // Поэтому больший размер на экране сидит свободнее, а меньший — плотнее, как в жизни.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory } from '../../types/catalog'
 import type { BodyZone, Fit, SizeOption } from '../../types/analysis'
 import { mixRgb, toRing, type LoftRing, type Rgb } from '../avatar/loft'
 import {
@@ -32,6 +32,8 @@ import { specWithRise } from './waistRise'
 import { specWithNeckline } from './neckline'
 import { sleeveLengthFor, specWithSleeves } from './sleeves'
 import { collarKindFor } from './collars'
+import { shoulderYoke } from './shoulderYoke'
+import { beltEase, cinchSections, isBelted } from './belt'
 import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
@@ -54,6 +56,8 @@ export interface GarmentPart {
   domeTop: number
   /** Купол под низом детали (у брюк — шаговый шов между ног), в долях радиуса; 0 — нет. */
   domeBottom: number
+  /** Высота пояса на талии (у вещей «с поясом»), см; по ней рисуется пояс с пряжкой. */
+  beltY?: number
 }
 
 /** Запас в одной зоне сетки на высоте этой зоны на манекене. */
@@ -78,6 +82,11 @@ export interface GarmentSpec {
   legs: boolean
   /** Низ штанин (укороченные брюки, кюлоты); по умолчанию — щиколотка. */
   legBottom?: (l: Landmarks, h: number) => number
+  /**
+   * Как быстро рукав сужается от плеча вниз, см контура на см высоты; по умолчанию
+   * SLEEVE_DRAPE_SLOPE. У курток меньше: плотный рукав висит прямой трубой.
+   */
+  sleeveTaper?: number
   /** Юбка или платье: низ расклёшен до этой высоты. */
   hem?: { y: (l: Landmarks, h: number) => number; flare: number }
 }
@@ -87,7 +96,7 @@ const LONG_SLEEVE = (l: Landmarks) => l.wristY + 1
 /** Низ туловищной детали брюк над шагом (доля роста): ниже ткань идёт штанинами. */
 const CROTCH_RISE = 0.015
 
-const GARMENT_SPECS: Record<Category, GarmentSpec> = {
+const GARMENT_SPECS: Record<ClothingCategory, GarmentSpec> = {
   tshirt: {
     baseEaseCm: 4,
     torso: (l, h) => [l.hipsY - 0.01 * h, l.neckBaseY],
@@ -105,12 +114,14 @@ const GARMENT_SPECS: Record<Category, GarmentSpec> = {
     baseEaseCm: 9,
     torso: (l, h) => [l.hipsY - 0.03 * h, l.neckTopY],
     sleeveBottom: LONG_SLEEVE,
+    sleeveTaper: 0.1,
     legs: false,
   },
   jacket: {
     baseEaseCm: 9,
     torso: (l, h) => [l.crotchY - 0.02 * h, l.neckTopY],
     sleeveBottom: LONG_SLEEVE,
+    sleeveTaper: 0.07,
     legs: false,
   },
   trousers: {
@@ -318,18 +329,19 @@ const THIGH_BELOW_CROTCH_CM = 3
 
 /**
  * Насколько быстро рукав может сужаться вниз от плеча, см контура на см высоты: ткань
- * свисает с дельтовидной мышцы и бицепса, а не повторяет их рельеф.
+ * свисает с дельтовидной мышцы и бицепса, а не повторяет их рельеф. При большем наклоне
+ * рукав облегал бицепс и предплечье, и руки в одежде выглядели «накачанными».
  */
-const SLEEVE_DRAPE_SLOPE = 0.3
+export const SLEEVE_DRAPE_SLOPE = 0.12
 
-/** Рукав сверху вниз сужается не круче SLEEVE_DRAPE_SLOPE (только сечения со скана). */
-export function hangSleeve(sections: Section[]): Section[] {
+/** Рукав сверху вниз сужается не круче slope (только сечения со скана). */
+export function hangSleeve(sections: Section[], slope = SLEEVE_DRAPE_SLOPE): Section[] {
   const result = [...sections]
   for (let index = result.length - 2; index >= 0; index -= 1) {
     const section = result[index] as Section
     const aboveRadii = (result[index + 1] as Section).radii
     if (!section.radii || !aboveRadii || aboveRadii.length !== section.radii.length) continue
-    const drop = SLEEVE_DRAPE_SLOPE * ((result[index + 1] as Section).y - section.y)
+    const drop = slope * ((result[index + 1] as Section).y - section.y)
     const radii = section.radii.map((radius, k) =>
       Math.max(radius, (aboveRadii[k] as number) - drop),
     )
@@ -384,7 +396,7 @@ function limbParts(
       // Рукав доходит до верха руки и закрывается окатом поверх плеча.
       const top = arm.sections[arm.sections.length - 1]?.y ?? l.shoulderY
       // Рукав свисает с плеча и не облегает мышцы руки (см. hangSleeve).
-      const sections = hangSleeve(sliceSections(arm.sections, bottom, top))
+      const sections = hangSleeve(sliceSections(arm.sections, bottom, top), spec.sleeveTaper)
       // Тесная грудь тянет и рукав, но слабее.
       const sleeveStrain = strainAt(strains, l.chestY) * 0.5
       parts.push(
@@ -584,10 +596,15 @@ function joinLegsToTorso(
   })
 }
 
+/** У верха с рукавами плечо детали доходит до верха рук (см. shoulderYoke). */
+function withYoke(body: BodyModel, spec: GarmentSpec, sections: Section[]): Section[] {
+  return spec.sleeveBottom ? shoulderYoke(body, sections) : sections
+}
+
 /** Строит вещь выбранного размера на манекене; ткань (вес, жёсткость) — по названию товара. */
 export function buildGarment(
   body: BodyModel,
-  category: Category,
+  category: ClothingCategory,
   option: SizeOption,
   colorHex: string,
   mode: ColorMode,
@@ -619,14 +636,22 @@ export function buildGarment(
   const colorAt = (y: number) => ringColor(y, eases, mode, product, band)
   // У низа вещи складки глубже: ткань там ничем не удержана.
   const hemBoost = (y: number) => (spec.legs ? 1 : 1 + 0.6 * Math.exp(-(y - bottom) / band))
+  // Пояс на талии стягивает ткань: контур и запас у талии подходят к телу.
+  const belted = isBelted(category, title)
+  const shaped = withYoke(body, spec, garmentTorsoSections(body, bottom, top, drape, hang))
+  const torsoSections = belted ? cinchSections(body, shaped) : shaped
+  const torsoEase = (y: number) => {
+    const ease = easeAt(eases, y, spec.baseEaseCm)
+    return belted ? beltEase(ease, y, body.landmarks.waistY) : ease
+  }
   const torsoPart: GarmentPart = {
     kind: 'torso',
     rings: [
       ...hemRings(body, spec, eases, colorAt, drape),
-      ...garmentTorsoSections(body, bottom, top, drape, hang).map((section) =>
+      ...torsoSections.map((section) =>
         dressRing(
           section,
-          easeAt(eases, section.y, spec.baseEaseCm),
+          torsoEase(section.y),
           colorAt(section.y),
           hemBoost(section.y),
           strainAt(strains, section.y),
@@ -640,6 +665,7 @@ export function buildGarment(
     edgeThickness: FABRIC_EDGE_CM,
     domeTop: 0,
     domeBottom: spec.legs ? CROTCH_DOME : 0,
+    ...(belted ? { beltY: body.landmarks.waistY } : {}),
   }
   // Рукава и штанины вне зон сетки, поэтому всегда в цвете товара.
   const limbs = limbParts(body, spec, eases, product, strains, legCutFor(category, title))

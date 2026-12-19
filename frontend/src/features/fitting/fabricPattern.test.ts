@@ -27,11 +27,18 @@ describe('рисунок по названию товара', () => {
     ['Тельняшка', 'stripes'],
     ['Рубашка в полоску', 'stripes'],
     ['Прямые брюки ажурной вязки', 'openwork'],
+    ['Блейзер в гусиную лапку', 'houndstooth'],
+    ['Фланелевая кепка в мелкую «гусиную лапку»', 'houndstooth'],
+    ['Джемпер с узором косы', 'cable'],
+    ['Джемпер с узором косы из хлопка и лиоцелла', 'cable'],
+    ['Свитер с косами', 'cable'],
   ])('«%s» — %s', (title, kind) => {
     expect(patternFor(title)).toBe(kind)
   })
 
   it.each([
+    'Прямые костюмные брюки',
+    'Юбка с косым воланом',
     'Футболка с тремя полосками по бокам',
     'Широкие спортивные брюки с полосками внизу',
     'Трикотажные брюки с контрастной полоской',
@@ -90,18 +97,24 @@ describe('шейдер рисунка', () => {
     }
   })
 
-  it.each<PatternKind>(['stripes', 'check', 'dots', 'rib', 'floral', 'openwork'])(
-    '%s: развёртка в сантиметрах, краски в uniform, свой ключ программы',
-    (kind) => {
-      const patched = shader()
-      const pattern = fabricPattern(kind, '#f3e3a0')
-      patchFabricPattern(patched, pattern)
-      expect(patched.vertexShader).toContain(`vPatternCm = uv * ${TEXTURE_UNIT_CM.toFixed(1)}`)
-      expect(patched.fragmentShader).toContain('diffuseColor.rgb *= paint')
-      expect(patched.uniforms.patternInkA?.value).toEqual([...pattern.inkA])
-      expect(patternProgramKey(pattern)).toBe(`pattern-${kind}`)
-    },
-  )
+  it.each<PatternKind>([
+    'stripes',
+    'check',
+    'houndstooth',
+    'dots',
+    'rib',
+    'cable',
+    'floral',
+    'openwork',
+  ])('%s: развёртка в сантиметрах, краски в uniform, свой ключ программы', (kind) => {
+    const patched = shader()
+    const pattern = fabricPattern(kind, '#f3e3a0')
+    patchFabricPattern(patched, pattern)
+    expect(patched.vertexShader).toContain(`vPatternCm = uv * ${TEXTURE_UNIT_CM.toFixed(1)}`)
+    expect(patched.fragmentShader).toContain('diffuseColor.rgb *= paint')
+    expect(patched.uniforms.patternInkA?.value).toEqual([...pattern.inkA])
+    expect(patternProgramKey(pattern)).toBe(`pattern-${kind}`)
+  })
 
   it('ажур — сквозные дырочки через alpha, принт — доля краски для прозрачной ткани', () => {
     const openwork = shader()
@@ -115,5 +128,16 @@ describe('шейдер рисунка', () => {
 
   it('однотонная ткань — отдельный ключ программы без рисунка', () => {
     expect(patternProgramKey(null)).toBe('plain')
+  })
+})
+
+describe('гусиная лапка', () => {
+  it('на тёмной ткани серая нить, а не белая: чёрный пиджак издалека остаётся тёмным', () => {
+    const black = fabricPattern('houndstooth', '#111111')
+    const check = fabricPattern('check', '#111111')
+    // Множитель цвета: во сколько раз краска светлее ткани.
+    expect(black.inkA[0]).toBeGreaterThan(1)
+    expect(black.inkA[0]).toBeLessThan(fabricPattern('dots', '#111111').inkA[0])
+    expect(check.kind).toBe('check')
   })
 })

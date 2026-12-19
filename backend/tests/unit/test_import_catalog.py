@@ -17,7 +17,7 @@ def copy_fixture(tmp_path: Path) -> Path:
 def test_fixture_catalog_is_valid() -> None:
     parsed = parse_catalog(FIXTURE_DATA)
     assert parsed.errors == []
-    assert len(parsed.products) == 4
+    assert len(parsed.products) == 6
     assert parsed.products[0].color_hex == "#ffffff"
 
 
@@ -26,12 +26,12 @@ def test_bad_hex_and_unknown_category_are_reported_with_line(tmp_path: Path) -> 
     products = data / "catalog" / "products.csv"
     with products.open("a", encoding="utf-8") as file:
         file.write(
-            "Тестовый магазин,Тест,Шляпа,hat,unisex,1000,красный,red,casual,all,"
+            "Тестовый магазин,Тест,Зонт,umbrella,unisex,1000,красный,red,casual,all,"
             "https://example.com/p/9,2026-11-24\n"
         )
     errors = parse_catalog(data).errors
-    assert any("products.csv:6: category" in error for error in errors)
-    assert any("products.csv:6: color_hex" in error for error in errors)
+    assert any("products.csv:8: category" in error for error in errors)
+    assert any("products.csv:8: color_hex" in error for error in errors)
 
 
 def test_product_without_size_chart_is_rejected(tmp_path: Path) -> None:
@@ -65,3 +65,21 @@ def test_main_builds_db(tmp_path: Path) -> None:
     db_path = tmp_path / "catalog.db"
     assert main(["--data-dir", str(FIXTURE_DATA), "--db", str(db_path)]) == 0
     assert db_path.exists()
+
+
+def test_accessories_need_no_size_chart(tmp_path: Path) -> None:
+    data = copy_fixture(tmp_path)
+    with (data / "catalog" / "products.csv").open("a", encoding="utf-8") as file:
+        file.write(
+            "Тестовый магазин,Другой бренд,Берет,hat,female,9990,шоколадный,#4e3326,"
+            "casual,demi,https://example.com/p/9,2026-12-17\n"
+        )
+    assert parse_catalog(data).errors == []
+
+
+def test_size_chart_for_accessory_is_rejected(tmp_path: Path) -> None:
+    data = copy_fixture(tmp_path)
+    with (data / "size_charts" / "size_charts.csv").open("a", encoding="utf-8") as file:
+        file.write("Тестовый магазин,Тест,bag,female,M,1,90,94,,,,,,\n")
+    errors = parse_catalog(data).errors
+    assert any("нет сетки по обхватам" in error for error in errors)
