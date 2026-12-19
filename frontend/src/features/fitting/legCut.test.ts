@@ -9,7 +9,7 @@ import type { LoftRing } from '../avatar/loft'
 import { outlineRadii } from '../avatar/profile'
 import type { Section } from '../avatar/sections'
 import { buildGarment } from './garment'
-import { cutGirthAt, legCutFor, widenLegSection } from './legCut'
+import { LEG_DRAPE_SLOPE, cutGirthAt, hangLeg, legCutFor, widenLegSection } from './legCut'
 import { JOIN_ABOVE_CM, coverTorsoEdge, extendLegTop, joinWeight } from './legJoin'
 import { garmentMeshes } from './scene'
 
@@ -153,5 +153,98 @@ describe('штанина заходит на туловищную часть', (
     expect(extended.length).toBeGreaterThan(3)
     expect(extended[extended.length - 1]?.y).toBe(76)
     expect(extendLegTop([section], 60)).toHaveLength(1)
+  })
+})
+
+/** Самая глубокая впадина контура по высоте: насколько радиус проваливается между соседями. */
+function deepestDip(values: number[]): number {
+  let deepest = 0
+  for (let index = 1; index < values.length - 1; index += 1) {
+    const above = Math.max(...values.slice(index + 1))
+    const below = Math.max(...values.slice(0, index))
+    deepest = Math.max(deepest, Math.min(above, below) - (values[index] as number))
+  }
+  return deepest
+}
+
+describe('штанина висит, а не облегает ногу', () => {
+  const section = (y: number, radius: number): Section => ({
+    y,
+    girth: 2 * Math.PI * radius,
+    depthRatio: 1,
+    centerX: 12,
+    radii: new Array<number>(16).fill(radius),
+  })
+
+  it('сверху вниз сужается не круче наклона ткани и не заходит во впадины', () => {
+    // Снизу вверх: икра (6), впадина под коленом (4,5), колено (5,5), впадина (5), бедро (9).
+    const sections = [
+      section(10, 6),
+      section(20, 4.5),
+      section(30, 5.5),
+      section(40, 5),
+      section(50, 9),
+    ]
+    const hung = hangLeg(sections)
+    for (let index = 0; index < hung.length - 1; index += 1) {
+      const drop = (hung[index + 1]!.radii![0] as number) - (hung[index]!.radii![0] as number)
+      expect(drop).toBeLessThanOrEqual(LEG_DRAPE_SLOPE * 10 + 1e-9)
+    }
+    expect(deepestDip(hung.map((each) => each.radii![0] as number))).toBe(0)
+    expect(hung[1]!.girth).toBeGreaterThan(sections[1]!.girth)
+  })
+
+  it('внутренняя сторона не заходит за середину тела', () => {
+    const hung = hangLeg([section(10, 4), section(20, 30)])
+    // Направление 8 из 16 — к середине тела у ноги справа (centerX > 0).
+    expect(hung[0]!.radii![8]).toBeLessThanOrEqual(12)
+    expect(hung[0]!.radii![0]).toBeGreaterThan(20)
+  })
+
+  it('брюки на плотной фигуре без волн по рельефу ноги', () => {
+    const body = humanBodyModel(
+      model,
+      fitHuman(model, {
+        gender: 'male',
+        heightCm: 178,
+        weightKg: 100,
+        chestCm: 112,
+        waistCm: 104,
+        hipsCm: 112,
+      }),
+    )
+    const option: SizeOption = {
+      size_label: 'XL',
+      size_order: 0,
+      score: 0,
+      zones: (['chest', 'waist', 'hips'] as const).map((zone, index) => {
+        const bodyCm = [112, 104, 112][index] as number
+        return {
+          zone,
+          body_cm: bodyCm,
+          size_min_cm: bodyCm + 1,
+          size_max_cm: bodyCm + 5,
+          excess_cm: 0,
+          fit: 'good' as const,
+        }
+      }),
+    }
+    const legs = buildGarment(body, 'trousers', option, '#a89a86', 'product', 'Брюки-чинос').filter(
+      (part) => part.kind === 'leg',
+    )
+    expect(legs).toHaveLength(2)
+    for (const leg of legs) {
+      const rings = leg.rings.filter((ring) => ring.radii)
+      for (let k = 0; k < 16; k += 1) {
+        const step = Math.round((k * (rings[0]!.radii!.length as number)) / 16)
+        // Впадина глубже 3 мм по высоте — уже заметная «волна» на штанине.
+        // Низ штанины у стопы (пятка, подъём) не считается: там ткань ложится на обувь.
+        const values = rings
+          .filter((ring) => ring.y > (rings[0]?.y ?? 0) + 10)
+          .map((ring) => ring.radii![step] as number)
+        // Впадина глубже 5 мм по высоте — уже заметная «волна» на штанине.
+        expect(deepestDip(values)).toBeLessThan(0.5)
+      }
+    }
   })
 })
