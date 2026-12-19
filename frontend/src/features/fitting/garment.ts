@@ -1,7 +1,7 @@
 // Одежда как смещение поверхности манекена наружу на запас из размерной сетки.
 // Запас в зоне = (середина диапазона размера − мерка тела) + базовый запас фасона.
 // Поэтому больший размер на экране сидит свободнее, а меньший — плотнее, как в жизни.
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory } from '../../types/catalog'
 import type { BodyZone, Fit, SizeOption } from '../../types/analysis'
 import { mixRgb, toRing, type LoftRing, type Rgb } from '../avatar/loft'
 import {
@@ -87,7 +87,7 @@ const LONG_SLEEVE = (l: Landmarks) => l.wristY + 1
 /** Низ туловищной детали брюк над шагом (доля роста): ниже ткань идёт штанинами. */
 const CROTCH_RISE = 0.015
 
-const GARMENT_SPECS: Record<Category, GarmentSpec> = {
+const GARMENT_SPECS: Record<ClothingCategory, GarmentSpec> = {
   tshirt: {
     baseEaseCm: 4,
     torso: (l, h) => [l.hipsY - 0.01 * h, l.neckBaseY],
@@ -587,7 +587,7 @@ function joinLegsToTorso(
 /** Строит вещь выбранного размера на манекене; ткань (вес, жёсткость) — по названию товара. */
 export function buildGarment(
   body: BodyModel,
-  category: Category,
+  category: ClothingCategory,
   option: SizeOption,
   colorHex: string,
   mode: ColorMode,

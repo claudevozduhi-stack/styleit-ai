@@ -12,7 +12,8 @@ import { LocationSwitch } from '../features/fitting/LocationSwitch'
 import { useFittingLocation } from '../features/fitting/useFittingLocation'
 import { ServerWakeNotice } from '../features/server/ServerWakeNotice'
 import type { ColorMode } from '../features/fitting/garment'
-import type { SceneGarment } from '../features/fitting/layers'
+import { isAccessoryCategory } from '../features/fitting/accessories/accessoryKinds'
+import { splitLookPieces, type SplitLook } from '../features/fitting/accessories/lookPieces'
 import { loadFittingScene, usePreloadFittingRoom } from '../features/fitting/preload'
 import { loadCapsule, loadMeasurements } from '../storage/localStore'
 import type { SizeOption } from '../types/analysis'
@@ -62,18 +63,22 @@ export function FittingRoomPage() {
   })
   const selected = picked ?? query.data?.recommended
   // Один массив на выбранный размер, чтобы 3D-сетка не пересчитывалась при каждом рендере.
-  const garments = useMemo<SceneGarment[]>(
+  // Обувь и аксессуары надеваются на манекен отдельной моделью, без слоёв ткани.
+  const { garments, accessories } = useMemo<SplitLook>(
     () =>
-      product && selected
-        ? [
-            {
-              category: product.category,
-              colorHex: product.color_hex,
-              option: selected,
-              title: product.title,
-            },
-          ]
-        : [],
+      splitLookPieces(
+        product && selected
+          ? [
+              {
+                category: product.category,
+                colorHex: product.color_hex,
+                colorName: product.color_name,
+                option: selected,
+                title: product.title,
+              },
+            ]
+          : [],
+      ),
     [product, selected],
   )
 
@@ -102,10 +107,15 @@ export function FittingRoomPage() {
   return (
     <section className="space-y-12">
       <PageHeader eyebrow={`3D-примерка · ${product.brand}`} title={`Примерка: ${product.title}`}>
-        <p>
-          Рекомендуем <strong className="text-ink">{recommendation.recommended.size_label}</strong>.{' '}
-          {recommendation.note}
-        </p>
+        {isAccessoryCategory(product.category) ? (
+          <p>{recommendation.note}</p>
+        ) : (
+          <p>
+            Рекомендуем{' '}
+            <strong className="text-ink">{recommendation.recommended.size_label}</strong>.{' '}
+            {recommendation.note}
+          </p>
+        )}
       </PageHeader>
       <div className="grid items-start gap-8 md:grid-cols-[3fr_2fr] lg:gap-12">
         <div className="relative h-[460px] overflow-hidden rounded-lg bg-mist md:sticky md:top-24 md:h-[640px]">
@@ -113,6 +123,7 @@ export function FittingRoomPage() {
             <FittingScene
               measurements={measurements}
               garments={garments}
+              accessories={accessories}
               colorMode={colorMode}
               skinTone={skinTone}
               hair={hair}

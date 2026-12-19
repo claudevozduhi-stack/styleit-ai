@@ -91,6 +91,13 @@ def _wish_rank(candidate: ReplacementCandidate, replaced: Product, wish: Replace
     return 0.0
 
 
+def _same_place(product: Product, replaced: Product, slot: Slot) -> bool:
+    """Та же роль в образе: тот же слот, а у аксессуара ещё и та же категория."""
+    if CATEGORY_SLOT[Category(product.category)] != slot:
+        return False
+    return slot != Slot.ACCESSORY or product.category == replaced.category
+
+
 def find_replacements(
     session: Session, request: ReplaceRequest, replaced: Product
 ) -> list[ReplacementCandidate]:
@@ -102,7 +109,7 @@ def find_replacements(
     cache: dict[tuple[int, str, str], list[SizeRow]] = {}
     found: list[ReplacementCandidate] = []
     for product in products:
-        if product.id in look_ids or CATEGORY_SLOT[Category(product.category)] != slot:
+        if product.id in look_ids or not _same_place(product, replaced, slot):
             continue
         if not _matches_wish(product, replaced, request.wish):
             continue

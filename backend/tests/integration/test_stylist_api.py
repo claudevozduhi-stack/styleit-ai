@@ -84,7 +84,16 @@ def test_prompt_contains_no_personal_data(client: TestClient, fake_llm: FakeLLM)
     assert payload["body_type"] == "hourglass"
     # Офисные брюки не подходят под стиль casual и не попадают в кандидаты.
     titles = {c["title"] for c in payload["candidates"]}
-    assert titles == {"Футболка базовая", "Футболка оверсайз", "Брюки карго"}
+    assert titles == {
+        "Футболка базовая",
+        "Футболка оверсайз",
+        "Брюки карго",
+        "Кожаные кеды",
+        "Ремень с пряжкой",
+    }
+    slots = {c["title"]: c["slot"] for c in payload["candidates"]}
+    assert slots["Кожаные кеды"] == "shoes"
+    assert slots["Ремень с пряжкой"] == "accessory"
 
 
 def test_invalid_answer_is_retried_with_feedback(client: TestClient, fake_llm: FakeLLM) -> None:
@@ -151,3 +160,29 @@ def test_ai_unavailable_returns_503(client: TestClient, fake_llm: FakeLLM) -> No
     response = post(client, REQUEST)
     assert response.status_code == 503
     assert client.get("/stylist/stats").json()["failed"] == 1
+
+
+def test_capsule_with_shoes_and_accessory(client: TestClient, fake_llm: FakeLLM) -> None:
+    item = ids(client)
+    look = [item["Футболка базовая"], item["Брюки карго"], item["Кожаные кеды"]]
+    fake_llm.responses = [capsule([*look, item["Ремень с пряжкой"]])]
+    response = post(client, {**REQUEST, "budget_kzt": 40_000})
+    assert response.status_code == 200, response.text
+    items = {i["product"]["title"]: i for i in response.json()["looks"][0]["items"]}
+    # Размер обуви выбирается по стопе в магазине, ремень — одного размера.
+    assert items["Кожаные кеды"]["recommended_size"] == "по стопе"
+    assert "длине стопы" in items["Кожаные кеды"]["size_note"]
+    assert items["Ремень с пряжкой"]["recommended_size"] == "единый"
+    assert response.json()["estimate"]["total_kzt"] == 4990 + 12990 + 9990 + 2990
+
+
+def test_two_pairs_of_shoes_are_rejected(client: TestClient, fake_llm: FakeLLM) -> None:
+    item = ids(client)
+    base = [item["Футболка базовая"], item["Брюки карго"]]
+    fake_llm.responses = [
+        capsule([*base, item["Кожаные кеды"], item["Ремень с пряжкой"], item["Ремень с пряжкой"]]),
+        capsule([*base, item["Кожаные кеды"]]),
+    ]
+    response = post(client, {**REQUEST, "budget_kzt": 40_000})
+    assert response.status_code == 200
+    assert len(fake_llm.calls) == 2

@@ -130,3 +130,35 @@ describe('rankOutfits', () => {
     expect(bestOutfits(capsule, [], 2)).toHaveLength(2)
   })
 })
+
+describe('обувь и аксессуары в образе', () => {
+  const tee = item(1, 'tshirt', '#ffffff')
+  const jeans = item(2, 'jeans', '#1f3a5f')
+  const sneakers = item(3, 'shoes', '#ffffff')
+  const loafers = item(4, 'shoes', '#111111')
+  const bag = item(5, 'bag', '#111111')
+  const bag2 = item(6, 'bag', '#6f4e37')
+  const belt = item(7, 'belt', '#111111')
+  const hat = item(8, 'hat', '#d8c3a5')
+
+  it('одна пара обуви и не больше двух аксессуаров разных категорий', () => {
+    expect(isValidOutfit([tee, jeans, sneakers, bag, belt])).toBe(true)
+    expect(isValidOutfit([tee, jeans, sneakers, loafers])).toBe(false)
+    expect(isValidOutfit([tee, jeans, bag, bag2])).toBe(false)
+    expect(isValidOutfit([tee, jeans, bag, belt, hat])).toBe(false)
+    expect(isValidOutfit([sneakers, bag])).toBe(false)
+  })
+
+  it('сочетания кода дополняются одной парой обуви и аксессуарами', () => {
+    const outfits = combineOutfits([tee, jeans, sneakers, loafers, bag, bag2, belt])
+    expect(outfits).toHaveLength(1)
+    const [outfit] = outfits as [LookItem[]]
+    expect(isValidOutfit(outfit)).toBe(true)
+    expect(outfit.filter((each) => each.product.category === 'shoes')).toHaveLength(1)
+    expect(outfit.filter((each) => each.product.category === 'bag').length).toBeLessThanOrEqual(1)
+  })
+
+  it('название образа — только из одежды', () => {
+    expect(outfitTitle([jeans, tee, sneakers, belt])).toBe('Футболка и джинсы')
+  })
+})

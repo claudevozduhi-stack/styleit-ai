@@ -13,7 +13,7 @@ from app.core.vocab import Confidence, Occasion, Style
 from app.schemas.body import MeasurementsIn
 from app.schemas.stylist import HEX_COLOR
 
-MAX_LOOK_ITEMS = 4  # верх, низ, верхняя одежда и запас на будущие слоты
+MAX_LOOK_ITEMS = 6  # верх, низ, верхняя одежда, обувь и два аксессуара
 
 AiSource = Literal["ai", "rules"]
 
