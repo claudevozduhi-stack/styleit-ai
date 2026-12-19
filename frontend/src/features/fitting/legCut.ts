@@ -1,5 +1,5 @@
 // Крой штанины по названию товара: облегающие, прямые, широкие, зауженные к манжете брюки,
-// клёш от колена и брюки-баллоны (объём у колена, сужение к низу).
+// свободные (карго, relaxed), клёш от колена и брюки-баллоны (объём у колена, сужение к низу).
 // Штанина не повторяет икру и щиколотку, как лосины: ниже бедра она расширяется до
 // ширины кроя и висит почти отвесно. Запас по зонам из размерной сетки (бёдра) не меняется:
 // крой только добавляет ткань ниже бедра, где мерок нет. Чистые функции без three.js.
@@ -7,7 +7,7 @@ import type { Category } from '../../types/catalog'
 import type { Section } from '../avatar/sections'
 
 /** Крой штанины. */
-export type LegCut = 'skinny' | 'straight' | 'wide' | 'tapered' | 'flare' | 'balloon'
+export type LegCut = 'skinny' | 'straight' | 'relaxed' | 'wide' | 'tapered' | 'flare' | 'balloon'
 
 /**
  * Обхват штанины по крою в долях обхвата бедра: под шагом, у колена и у низа. Прямые брюки сходят к
@@ -19,6 +19,7 @@ export type LegCut = 'skinny' | 'straight' | 'wide' | 'tapered' | 'flare' | 'bal
 const CUT_SHARES: Record<LegCut, { top: number; knee: number; hem: number }> = {
   skinny: { top: 0.84, knee: 0.64, hem: 0.48 },
   straight: { top: 0.9, knee: 0.78, hem: 0.7 },
+  relaxed: { top: 1.0, knee: 0.92, hem: 0.84 },
   wide: { top: 1.08, knee: 1.05, hem: 1.05 },
   tapered: { top: 0.96, knee: 0.78, hem: 0.5 },
   flare: { top: 0.88, knee: 0.7, hem: 1.12 },
@@ -45,6 +46,8 @@ export function legCutFor(category: Category, title = ''): LegCut {
   if (/скинни|облега|узк(?!\S*\s+полоск)|заужен|лосин|леггин|skinny|slim|tapered/i.test(title)) {
     return 'skinny'
   }
+  // Карго и «свободная посадка» (relaxed) — шире прямых, но не широкие.
+  if (/карго|cargo|relaxed/i.test(title)) return 'relaxed'
   return 'straight'
 }
 

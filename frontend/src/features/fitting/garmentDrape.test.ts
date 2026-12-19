@@ -7,7 +7,7 @@ import { humanBodyModel } from '../avatar/humanSections'
 import { outlineRadii } from '../avatar/profile'
 import type { Section } from '../avatar/sections'
 import { FABRIC_DRAPE } from './drape'
-import { buildGarment, drapeSlope, hangSleeve } from './garment'
+import { SLEEVE_DRAPE_SLOPE, buildGarment, drapeSlope, hangSleeve } from './garment'
 
 const body = humanBodyModel(
   model,
@@ -72,12 +72,17 @@ describe('рукав', () => {
       { y: 70, girth: 2 * Math.PI * 8, depthRatio: 1, centerX: 0, radii: Array(48).fill(8) },
     ]
     const hung = hangSleeve(sections)
-    // На 10 см ниже «дельты» рукав сужается не больше чем на 3 см (наклон 0,3) ...
-    expect(hung[1]!.radii![0]).toBeCloseTo(5, 5)
-    // ... а ещё ниже ложится на руку, но не уже её.
-    expect(hung[0]!.radii![0]).toBeCloseTo(4, 5)
+    // На каждые 10 см ниже «дельты» рукав сужается не больше чем на 10·наклон см ...
+    const first = 8 - 10 * SLEEVE_DRAPE_SLOPE
+    expect(hung[1]!.radii![0]).toBeCloseTo(first, 5)
+    // ... и ниже продолжает свисать, а не облегает руку.
+    expect(hung[0]!.radii![0]).toBeCloseTo(Math.max(4, first - 10 * SLEEVE_DRAPE_SLOPE), 5)
     expect(hung[2]!.radii![0]).toBe(8)
     // Обхват растёт вместе с контуром.
     expect(hung[1]!.girth).toBeGreaterThanOrEqual(sections[1]!.girth)
+    // Плотный рукав куртки (меньший наклон) висит прямее рубашечного.
+    expect(hangSleeve(sections, 0.05)[0]!.radii![0]).toBeGreaterThan(hung[0]!.radii![0]!)
+    // Крутой наклон возвращает рукав на руку: не уже её.
+    expect(hangSleeve(sections, 1)[0]!.radii![0]).toBeCloseTo(4, 5)
   })
 })

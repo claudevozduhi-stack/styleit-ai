@@ -13,8 +13,10 @@ import { insertAfter, type PatchableShader } from './reverseShader'
 export const PATTERN_STEP_CM: Record<PatternKind, number> = {
   stripes: 1.6,
   check: 5,
+  houndstooth: 2.5,
   dots: 2,
   rib: 0.5,
+  cable: 5,
   floral: 2.5,
   openwork: 5,
 }
@@ -72,6 +74,19 @@ float thread = max(
 paint = mix(paint, patternInkB, thread * 0.45);
 patternInk = max(acrossBand, alongBand);
 `,
+  // «Гусиная лапка»: в ячейке тёмная четверть, к ней по диагонали примыкают треугольники
+  // двух соседних четвертей, а за диагональю — узкий «зубец»; светлая четверть пустая.
+  houndstooth: `
+float cellStep = ${step('houndstooth')};
+vec2 cellPoint = fract(vPatternCm / cellStep);
+bool left = cellPoint.x < 0.5;
+bool low = cellPoint.y < 0.5;
+float diagonal = cellPoint.x + cellPoint.y;
+float tooth = step(1.08, diagonal) * (1.0 - step(1.2, diagonal));
+float dark = (left && low) ? 1.0 : (left != low ? max(1.0 - step(1.0, diagonal), tooth) : 0.0);
+patternInk = mix(0.5, dark, patternFade(vPatternCm.x, cellStep * 0.5));
+paint = mix(vec3(1.0), patternInkA, patternInk);
+`,
   // Горошек 0,8 см, ряды сдвинуты на полшага (шахматный порядок).
   dots: `
 float cellStep = ${step('dots')};
@@ -86,6 +101,20 @@ paint = mix(vec3(1.0), patternInkA, patternInk);
 float cellStep = ${step('rib')};
 float groove = 0.5 + 0.5 * cos(6.28318 * vPatternCm.x / cellStep);
 paint = vec3(1.0 - 0.3 * groove * patternFade(vPatternCm.x, cellStep));
+`,
+  // Вязаные «косы»: продольные жгуты шириной 3 см через 5 см. В жгуте две пряди
+  // перекручиваются с шагом 4 см (светлые валики, между ними тень), по бокам жгута —
+  // тёмные дорожки изнаночных петель. Только светотень, цвет пряжи тот же.
+  cable: `
+float cellStep = ${step('cable')};
+float across = mod(vPatternCm.x, cellStep) - cellStep * 0.5;
+float twist = 0.7 * sin(6.28318 * vPatternCm.y / 4.0);
+float strand = 1.0 - smoothstep(0.3, 0.75, min(abs(across - twist), abs(across + twist)));
+float inCable = 1.0 - smoothstep(1.3, 1.6, abs(across));
+float channel = smoothstep(1.5, 1.75, abs(across)) * (1.0 - smoothstep(2.05, 2.3, abs(across)));
+float fade = patternFade(vPatternCm.x, 1.5);
+float shade = inCable * 0.3 * (1.0 - strand) + 0.32 * channel - inCable * 0.08 * strand;
+paint = vec3(1.0 - shade * fade);
 `,
   // Мелкие цветы о пяти лепестках, по одному в ячейке со случайным сдвигом и
   // поворотом. Ячейки ровные (без сдвига рядов) и цветок целиком внутри своей ячейки,

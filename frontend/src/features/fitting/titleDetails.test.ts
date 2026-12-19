@@ -16,6 +16,11 @@ describe('застёжка и карманы', () => {
     ['shirt', 'Рубашка свободного кроя с нагрудным карманом', 'none', 'chest'],
     ['shirt', 'Джинсовая рубашка с накладными карманами', 'none', 'patchPair'],
     ['shirt', 'Фланелевая рубашка в клетку', 'none', 'none'],
+    ['jacket', 'Джинсовая куртка с карманами', 'metalButtons', 'patchPair'],
+    ['jacket', 'Джинсовая куртка из хлопка', 'metalButtons', 'patchPair'],
+    ['jacket', 'Джинсовая куртка с клевантами', 'buttons', 'patchPair'],
+    ['jacket', 'Джинсовая куртка на молнии', 'zip', 'none'],
+    ['jacket', 'Джинсовый бомбер', 'zip', 'none'],
   ])('%s «%s» — %s, %s', (category, title, closure, pocket) => {
     const details = titleDetailsFor(category, title)
     expect(details.closure).toBe(closure)
