@@ -33,6 +33,7 @@ import { specWithNeckline } from './neckline'
 import { sleeveLengthFor, specWithSleeves } from './sleeves'
 import { collarKindFor } from './collars'
 import { shoulderYoke } from './shoulderYoke'
+import { beltEase, cinchSections, isBelted } from './belt'
 import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
@@ -55,6 +56,8 @@ export interface GarmentPart {
   domeTop: number
   /** Купол под низом детали (у брюк — шаговый шов между ног), в долях радиуса; 0 — нет. */
   domeBottom: number
+  /** Высота пояса на талии (у вещей «с поясом»), см; по ней рисуется пояс с пряжкой. */
+  beltY?: number
 }
 
 /** Запас в одной зоне сетки на высоте этой зоны на манекене. */
@@ -633,14 +636,22 @@ export function buildGarment(
   const colorAt = (y: number) => ringColor(y, eases, mode, product, band)
   // У низа вещи складки глубже: ткань там ничем не удержана.
   const hemBoost = (y: number) => (spec.legs ? 1 : 1 + 0.6 * Math.exp(-(y - bottom) / band))
+  // Пояс на талии стягивает ткань: контур и запас у талии подходят к телу.
+  const belted = isBelted(category, title)
+  const shaped = withYoke(body, spec, garmentTorsoSections(body, bottom, top, drape, hang))
+  const torsoSections = belted ? cinchSections(body, shaped) : shaped
+  const torsoEase = (y: number) => {
+    const ease = easeAt(eases, y, spec.baseEaseCm)
+    return belted ? beltEase(ease, y, body.landmarks.waistY) : ease
+  }
   const torsoPart: GarmentPart = {
     kind: 'torso',
     rings: [
       ...hemRings(body, spec, eases, colorAt, drape),
-      ...withYoke(body, spec, garmentTorsoSections(body, bottom, top, drape, hang)).map((section) =>
+      ...torsoSections.map((section) =>
         dressRing(
           section,
-          easeAt(eases, section.y, spec.baseEaseCm),
+          torsoEase(section.y),
           colorAt(section.y),
           hemBoost(section.y),
           strainAt(strains, section.y),
@@ -654,6 +665,7 @@ export function buildGarment(
     edgeThickness: FABRIC_EDGE_CM,
     domeTop: 0,
     domeBottom: spec.legs ? CROTCH_DOME : 0,
+    ...(belted ? { beltY: body.landmarks.waistY } : {}),
   }
   // Рукава и штанины вне зон сетки, поэтому всегда в цвете товара.
   const limbs = limbParts(body, spec, eases, product, strains, legCutFor(category, title))
