@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { Measurements } from '../../types/body'
-import { chestPeak, fitHuman } from './humanFit'
+import { DEFAULT_INSEAM_SHARE, chestPeak, fitHuman } from './humanFit'
 import { PART, jointPosition } from './humanModel'
 import { girthAt, trianglesOf } from './meshSlice'
+import { crotchHeight } from './humanProportions'
 
 const female: Measurements = {
   gender: 'female',
@@ -120,5 +121,36 @@ describe('живое лицо', () => {
     expect(noseLevel / fitted.heightCm).toBeLessThan(0.94)
     const bridge = front.get(noseLevel + 3) ?? Infinity
     expect(noseZ - bridge).toBeGreaterThan(1)
+  })
+})
+
+/** Наибольший обхват одной ноги (см) в полосе высот от from до to. */
+function legGirth(positions: Float32Array, from: number, to: number): number {
+  const leg = trianglesOf(positions, model.indices, model.parts, new Set([PART.legPositiveX]))
+  let best = 0
+  for (let y = from; y <= to; y += 1) best = Math.max(best, girthAt(positions, leg, y))
+  return best
+}
+
+describe('стройные пропорции', () => {
+  it('без мерки шага нога у женской фигуры не короче доли роста по умолчанию', () => {
+    const { positions } = fitHuman(model, female)
+    const share = crotchHeight(model, positions) / female.heightCm
+    expect(share).toBeGreaterThanOrEqual(DEFAULT_INSEAM_SHARE - 0.005)
+  })
+
+  it('мерка шага важнее доли по умолчанию', () => {
+    const { positions } = fitHuman(model, { ...female, inseamCm: 74 })
+    expect(crotchHeight(model, positions)).toBeCloseTo(74, 0)
+  })
+
+  it('икра и середина бедра сухие, как у манекена, при обычных мерках', () => {
+    const { positions } = fitHuman(model, female)
+    const crotch = crotchHeight(model, positions)
+    const knee = jointPosition(model, positions, 'l-knee')[1]
+    // Обычные значения для женщины 168 см и 60 кг: икра 33–36 см, середина бедра 44–50 см.
+    expect(legGirth(positions, knee - 25, knee - 3)).toBeLessThan(35)
+    const middle = (crotch + knee) / 2
+    expect(legGirth(positions, middle, middle)).toBeLessThan(46)
   })
 })
