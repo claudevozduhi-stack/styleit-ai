@@ -11,8 +11,8 @@
 - вершины и треугольники группы «body» (без глаз, зубов, ресниц и вспомогательной геометрии);
 - центры суставов (joint-*): по ним фронтенд находит уровни колена, локтя, плеча и т. д.;
 - морфы: пол (поровну из трёх этнических вариантов, чтобы тело не изображало конкретную
-  внешность, с подтянутым тонусом мышц — MUSCLE_TONE — и доводкой лица и кистей —
-  REFINEMENTS), вес, обхваты груди, талии и бёдер; пропорции — обычные человеческие из
+  внешность, с подтянутым тонусом мышц — MUSCLE_TONE, доводкой лица и кистей —
+  REFINEMENTS, пропорциями низа — LOWER_BODY — и спортивным рельефом — ATHLETIC), вес, обхваты груди, талии и бёдер; пропорции — обычные человеческие из
   MakeHuman, без «модельных» морфов;
 - номер части тела для каждой вершины (туловище, голова, руки, ноги) — по весам костей;
 - области кожи для шейдера (губы, кончики пальцев) — по весам мышцы рта и фаланг скелета
@@ -62,7 +62,31 @@ MEASURES = ("bust", "waist", "hips")
 # Мышечный тонус: доля морфа «максимум мышц» MakeHuman поверх среднего тонуса. У мужской
 # фигуры морф целиком — атлетичная фигура (обхваты всё равно подгоняются под мерки, поэтому
 # без культуристского объёма); у женской половина — подтянутая и стройная.
-MUSCLE_TONE = {"female": 0.5, "male": 1.0}
+MUSCLE_TONE = {"female": 0.7, "male": 1.0}
+# Пропорции низа у всех фигур (морфы MakeHuman и их доли): чуть меньше ягодицы и чуть больше
+# мышц верха бедра — анатомичный рельеф, а не простое расширение ноги. Доли небольшие, чтобы
+# фигура оставалась близкой к обычной. Обхват бёдер потом подгоняется под мерку, поэтому
+# объём немного переходит из ягодиц в бёдра.
+LOWER_BODY = {
+    "buttocks/buttocks-volume-decr": 0.2,
+    "armslegs/l-upperleg-muscle-incr": 0.35,
+    "armslegs/r-upperleg-muscle-incr": 0.35,
+}
+# Спортивный рельеф у всех фигур (морфы MakeHuman и их доли): мышцы плеча, предплечья, икр,
+# дельт и широчайших, лёгкий V-силуэт корпуса. Бёдра и ягодицы задаёт LOWER_BODY. Обхваты
+# груди, талии и бёдер потом подгоняются под мерки, поэтому меняется форма, а не размер.
+ATHLETIC = {
+    "armslegs/l-upperarm-muscle-incr": 0.4,
+    "armslegs/r-upperarm-muscle-incr": 0.4,
+    "armslegs/l-lowerarm-muscle-incr": 0.3,
+    "armslegs/r-lowerarm-muscle-incr": 0.3,
+    "armslegs/l-upperarm-shoulder-muscle-incr": 0.3,
+    "armslegs/r-upperarm-shoulder-muscle-incr": 0.3,
+    "armslegs/l-lowerleg-muscle-incr": 0.4,
+    "armslegs/r-lowerleg-muscle-incr": 0.4,
+    "torso/torso-muscle-dorsi-incr": 0.3,
+    "torso/torso-vshape-incr": 0.2,
+}
 # Доводка лица и кистей у всех фигур (морфы MakeHuman и их доли): пальцы сведены вместе,
 # а не растопырены, губы тоньше, верхнее веко чуть ниже — взгляд спокойный, а не испуганный.
 REFINEMENTS = {
@@ -387,7 +411,7 @@ def build_targets() -> dict[str, dict[int, Vec]]:
             f"macrodetails/universal-{gender}-young-maxmuscle-averageweight.target"
         )
         shaped = add_targets(average_targets(ethnic), muscle, MUSCLE_TONE[gender])
-        for name, share in REFINEMENTS.items():
+        for name, share in {**REFINEMENTS, **LOWER_BODY, **ATHLETIC}.items():
             shaped = add_targets(shaped, load_target(f"{name}.target"), share)
         targets[f"{gender}"] = shaped
         for weight in ("min", "max"):

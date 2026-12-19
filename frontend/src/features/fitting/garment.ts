@@ -34,7 +34,14 @@ import { sleeveLengthFor, specWithSleeves } from './sleeves'
 import { collarKindFor } from './collars'
 import { shoulderYoke } from './shoulderYoke'
 import { beltEase, cinchSections, isBelted } from './belt'
-import { cutGirthAt, legCutFor, widenLegSection, type LegCut, type WidenedLeg } from './legCut'
+import {
+  cutGirthAt,
+  hangLeg,
+  legCutFor,
+  widenLegSection,
+  type LegCut,
+  type WidenedLeg,
+} from './legCut'
 
 /** Режим раскраски: цвет товара или «тепловая карта» посадки. */
 export type ColorMode = 'product' | 'fit'
@@ -431,20 +438,23 @@ function limbParts(
         kneeY: l.kneeY,
         ankleY: l.ankleY,
       }
-      const widen = (section: Section, easeCm: number) =>
-        widenLegSection(section, cutGirthAt(legCut, reference, section.y), easeCm)
-      const part = make(
-        'leg',
-        // Штанина заходит на низ туловищной части брюк и ложится на него без уступа.
-        extendLegTop(
-          sliceSections(leg.sections, spec.legBottom?.(l, h) ?? l.ankleY, legTop),
-          l.crotchY + CROTCH_RISE * h + JOIN_ABOVE_CM,
-        ),
-        legEase,
-        legStrain,
-        0,
-        widen,
+      // Штанина заходит на низ туловищной части брюк и ложится на него без уступа.
+      const sections = extendLegTop(
+        sliceSections(leg.sections, spec.legBottom?.(l, h) ?? l.ankleY, legTop),
+        l.crotchY + CROTCH_RISE * h + JOIN_ABOVE_CM,
       )
+      const widened = sections.map((section) =>
+        widenLegSection(section, cutGirthAt(legCut, reference, section.y), legEase(section.y)),
+      )
+      // Расширенная по крою штанина ещё и свисает с бедра: без волн по рельефу ноги.
+      const hung = hangLeg(widened.map((each) => each.section))
+      const foldBoost = new Map(
+        hung.map((section, index) => [section, widened[index]?.foldBoost ?? 1]),
+      )
+      const part = make('leg', hung, legEase, legStrain, 0, (section) => ({
+        section,
+        foldBoost: foldBoost.get(section) ?? 1,
+      }))
       parts.push({ ...part, capTop: true })
     }
   }

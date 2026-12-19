@@ -110,3 +110,39 @@ export function widenLegSection(section: Section, targetGirth: number, easeCm: n
   const foldBoost = Math.min(1 + (extra / 10) * FOLD_BOOST_PER_10CM, MAX_FOLD_BOOST)
   return { section: { ...section, girth, radii: widened }, foldBoost }
 }
+
+/**
+ * Насколько быстро штанина может сужаться вниз от бедра, см контура на см высоты. Ткань
+ * брюк свисает с самой широкой части бедра и не заходит во впадины над коленом и под
+ * икрой: иначе у плотной и спортивной фигуры штанина повторяет рельеф ноги и идёт волнами.
+ */
+export const LEG_DRAPE_SLOPE = 0.1
+
+/**
+ * Штанина висит, а не облегает ногу: сверху вниз каждый радиус контура уменьшается не быстрее
+ * slope на сантиметр высоты. Сечения — снизу вверх, как в части тела. Внутренняя сторона
+ * не заходит за середину тела (кроме места, где её уже занимает сама нога).
+ */
+export function hangLeg(sections: Section[], slope = LEG_DRAPE_SLOPE): Section[] {
+  const result = [...sections]
+  for (let index = result.length - 2; index >= 0; index -= 1) {
+    const section = result[index] as Section
+    const above = result[index + 1] as Section
+    const radii = section.radii
+    if (!radii || !above.radii || above.radii.length !== radii.length) continue
+    const drop = slope * (above.y - section.y)
+    const side = Math.sign(section.centerX) || 1
+    const hung = radii.map((radius, k) => {
+      const hanging = Math.max(radius, (above.radii?.[k] as number) - drop)
+      const inward = -Math.cos((2 * Math.PI * k) / radii.length) * side
+      if (inward <= 0) return hanging
+      const limit = (Math.abs(section.centerX) - MIDLINE_GAP_CM) / inward
+      return Math.max(Math.min(hanging, limit), radius)
+    })
+    // Обхват растёт вместе с контуром: запас и складки считаются от нового сечения.
+    const grown = hung.reduce((sum, radius) => sum + radius, 0)
+    const own = radii.reduce((sum, radius) => sum + radius, 0)
+    result[index] = { ...section, radii: hung, girth: section.girth * (grown / own) }
+  }
+  return result
+}

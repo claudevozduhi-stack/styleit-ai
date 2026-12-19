@@ -86,9 +86,16 @@ describe('спокойная поза', () => {
     const positions = restBody()
     const jawBefore = jointPosition(model, positions, 'jaw')
     const shoulderBefore = jointPosition(model, positions, 'l-shoulder')
-    tiltHead(model, positions, RELAXED_POSE.headTiltRad)
+    tiltHead(model, positions, (10 * Math.PI) / 180)
     expect(jointPosition(model, positions, 'jaw')[1]).toBeLessThan(jawBefore[1])
     expect(jointPosition(model, positions, 'l-shoulder')).toEqual(shoulderBefore)
+  })
+
+  it('в позе по умолчанию голова поднята: подбородок не опущен', () => {
+    const positions = restBody()
+    const jawBefore = jointPosition(model, positions, 'jaw')
+    relaxPose(model, positions)
+    expect(jointPosition(model, positions, 'jaw')[1]).toBeGreaterThanOrEqual(jawBefore[1] - 0.01)
   })
 })
 

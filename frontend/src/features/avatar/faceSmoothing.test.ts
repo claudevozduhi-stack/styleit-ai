@@ -146,7 +146,8 @@ describe('гладкое лицо на подогнанном теле', () => {
     smoothFace(model, fitted.positions)
     const after = compareWithSmooth(fitted.positions, smooth)
     expect(before.closeShare).toBeLessThan(0.3)
-    expect(before.protrusion).toBeGreaterThan(1)
+    // Исходные черты выступают почти на сантиметр (при поднятой голове меряется по глубине).
+    expect(before.protrusion).toBeGreaterThan(0.8)
     // Почти вся середина лица лежит на мягком рельефе и ничего не выступает над ней.
     // Остаются только узкие щели век и рта чуть глубже — их скрывают гладкие нормали.
     expect(after.closeShare).toBeGreaterThan(0.8)
