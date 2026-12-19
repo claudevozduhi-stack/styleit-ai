@@ -99,11 +99,17 @@ MALE_MUSCLE = {
     "armslegs/r-lowerarm-muscle-incr": 0.5,
     "armslegs/l-upperarm-shoulder-muscle-incr": 0.2,
     "armslegs/r-upperarm-shoulder-muscle-incr": 0.2,
-    "armslegs/l-upperleg-muscle-incr": 0.8,
-    "armslegs/r-upperleg-muscle-incr": 0.8,
+    "armslegs/l-upperleg-muscle-incr": 0.6,
+    "armslegs/r-upperleg-muscle-incr": 0.6,
     "armslegs/l-lowerleg-muscle-incr": 0.4,
     "armslegs/r-lowerleg-muscle-incr": 0.4,
     "torso/torso-muscle-pectoral-incr": 0.4,
+}
+# Прямые ноги у всех фигур (морфы MakeHuman и их доли): колени не сводятся внутрь
+# (X-образные ноги), линия бедро — колено — голень ровная.
+STRAIGHT_LEGS = {
+    "armslegs/l-leg-valgus-decr": 0.7,
+    "armslegs/r-leg-valgus-decr": 0.7,
 }
 # Сухие руки и ноги у всех фигур (морфы «меньше жира» MakeHuman и их доли): тоньше плечо,
 # предплечье, бедро и икра, как у манекена в магазине. Обхват бёдер потом подгоняется под
@@ -447,6 +453,7 @@ def build_targets() -> dict[str, dict[int, Vec]]:
             **LOWER_BODY,
             **ATHLETIC,
             **SLIM_LIMBS,
+            **STRAIGHT_LEGS,
         }.items():
             shaped = add_targets(shaped, load_target(f"{name}.target"), share)
         # У мужской фигуры мышцы рук и ног прибавляются к общим долям (те же морфы).
