@@ -48,9 +48,9 @@ def test_size_recommend(client: TestClient) -> None:
 
 
 def test_size_recommend_works_for_out_of_stock_product(client: TestClient) -> None:
-    # Снятый с продажи товар (пятая строка фикстуры) скрыт из каталога, но образ,
+    # Снятый с продажи товар (последняя строка фикстуры) скрыт из каталога, но образ,
     # сохранённый в браузере раньше, по-прежнему открывается с подбором размера.
-    response = client.post("/size/recommend", json={"product_id": 5, "measurements": BODY})
+    response = client.post("/size/recommend", json={"product_id": 7, "measurements": BODY})
     assert response.status_code == 200
     assert response.json()["recommended"]["size_label"] == "M"
 

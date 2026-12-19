@@ -1,7 +1,7 @@
 // Несколько вещей на манекене сразу: каждая следующая вещь надевается поверх предыдущих.
 // Верхний слой расширяется там, где нижний слой иначе проступил бы сквозь ткань.
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory } from '../../types/catalog'
 import { mixCreases, type LoftRing } from '../avatar/loft'
 import { outlineRadii } from '../avatar/profile'
 import { mixRadii } from '../avatar/sections'
@@ -9,9 +9,9 @@ import type { BodyModel } from '../avatar/sections'
 import { ENCLOSE_SEGMENTS, convexRing, encloseRing, withRadii } from './enclose'
 import { buildGarment, type ColorMode, type GarmentPart } from './garment'
 
-/** Вещь для сцены: категория, цвет и выбранный размер. */
+/** Вещь одежды для сцены: категория, цвет и выбранный размер (обувь и аксессуары — отдельно). */
 export interface SceneGarment {
-  category: Category
+  category: ClothingCategory
   colorHex: string
   option: SizeOption
   /** Название товара: по нему уточняется ткань (например, «кожаная куртка»). */
@@ -22,7 +22,7 @@ export interface SceneGarment {
 export const LAYER_GAP_CM = 1
 
 /** Полуоси кольца нижнего слоя на высоте y (линейно между кольцами); вне детали — null. */
-function innerRingAt(rings: LoftRing[], y: number): LoftRing | null {
+export function innerRingAt(rings: LoftRing[], y: number): LoftRing | null {
   const sorted = [...rings].sort((first, second) => first.y - second.y)
   const first = sorted[0]
   const last = sorted[sorted.length - 1]

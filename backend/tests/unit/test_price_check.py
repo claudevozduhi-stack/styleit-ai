@@ -226,7 +226,7 @@ def test_main_updates_csv_store_date_and_report(tmp_path: Path) -> None:
     _, stores = read_csv(data / "catalog" / "stores.csv")
     assert stores[0]["collected_at"] == date.today().isoformat()
     report = report_path.read_text(encoding="utf-8")
-    assert "цена изменилась: 1" in report and "не проверено: 3" in report
+    assert "цена изменилась: 1" in report and "не проверено: 5" in report
 
 
 def test_dry_run_with_sample_changes_nothing(tmp_path: Path) -> None:

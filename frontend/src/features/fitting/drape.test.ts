@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { testHumanModel as model } from '../../tests/humanModelFixture'
 import type { SizeOption } from '../../types/analysis'
-import type { Category } from '../../types/catalog'
+import type { ClothingCategory } from '../../types/catalog'
 import { fitHuman } from '../avatar/humanFit'
 import { humanBodyModel } from '../avatar/humanSections'
 import { DEFAULT_LOFT, loftMesh, type LoftRing } from '../avatar/loft'
@@ -49,7 +49,12 @@ function option(shiftCm: number): SizeOption {
   }
 }
 
-function part(category: Category, kind: GarmentPartKind, shiftCm = 6, title = ''): GarmentPart {
+function part(
+  category: ClothingCategory,
+  kind: GarmentPartKind,
+  shiftCm = 6,
+  title = '',
+): GarmentPart {
   const parts = buildGarment(body, category, option(shiftCm), '#445566', 'product', title)
   const found = parts.find((each) => each.kind === kind)
   if (!found) throw new Error(`нет детали ${kind}`)

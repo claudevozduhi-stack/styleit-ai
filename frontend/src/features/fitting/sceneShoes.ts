@@ -1,9 +1,10 @@
-// Пара обуви к образу для сцены примерочной: вид и цвет по вещам (footwear.ts), сетки по
-// стопам тела (shoeMesh.ts).
+// Пара обуви к образу для сцены примерочной: пара из каталога, если она есть в образе,
+// иначе вид и цвет по вещам (footwear.ts); сетки по стопам тела (shoeMesh.ts).
 import { useMemo } from 'react'
 import type { MeshData } from '../avatar/loft'
 import type { BodyModel } from '../avatar/sections'
-import { footwearFor, type FootwearSpec } from './footwear'
+import type { SceneAccessory } from './accessories/accessoryKinds'
+import { catalogFootwear, footwearFor, type FootwearSpec } from './footwear'
 import type { SceneGarment } from './layers'
 import { shoeMeshes, type ShoeMeshes } from './shoeMesh'
 
@@ -13,23 +14,34 @@ export interface SceneShoes {
   shoes: ShoeMeshes[]
 }
 
-/** Пара обуви к образу: пересчитывается только при смене тела или вещей. */
+/** Пара к образу: обувь из каталога или нейтральная пара под вещи. */
+export function sceneFootwear(
+  garments: readonly SceneGarment[],
+  gender: 'female' | 'male',
+  shoe: SceneAccessory | null,
+): FootwearSpec {
+  if (shoe) return catalogFootwear(shoe)
+  return footwearFor(
+    garments.map((garment) => ({
+      category: garment.category,
+      title: garment.title ?? '',
+      colorHex: garment.colorHex,
+    })),
+    gender,
+  )
+}
+
+/** Пара обуви к образу: пересчитывается только при смене тела, вещей или обуви. */
 export function useSceneShoes(
   body: BodyModel,
   garments: readonly SceneGarment[],
   gender: 'female' | 'male',
+  shoe: SceneAccessory | null = null,
 ): SceneShoes {
   return useMemo(() => {
-    const spec = footwearFor(
-      garments.map((garment) => ({
-        category: garment.category,
-        title: garment.title ?? '',
-        colorHex: garment.colorHex,
-      })),
-      gender,
-    )
+    const spec = sceneFootwear(garments, gender, shoe)
     return { spec, shoes: shoeMeshes(body, spec) }
-  }, [body, garments, gender])
+  }, [body, garments, gender, shoe])
 }
 
 /** Все сетки пары: для тени на полу. */

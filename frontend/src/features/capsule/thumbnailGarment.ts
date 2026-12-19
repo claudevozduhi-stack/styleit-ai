@@ -4,7 +4,8 @@
 import type { MeshData } from '../avatar/loft'
 import type { SizeOption } from '../../types/analysis'
 import type { BodyGender, Measurements } from '../../types/body'
-import type { Product } from '../../types/catalog'
+import type { ClothingCategory, Product } from '../../types/catalog'
+import { isAccessoryCategory, type SceneAccessory } from '../fitting/accessories/accessoryKinds'
 import type { SceneGarment } from '../fitting/layers'
 import type { GarmentSceneData } from '../fitting/scene'
 
@@ -29,9 +30,9 @@ export function thumbnailMeasurements(product: Pick<Product, 'gender'>): Measure
   return STANDARD_FIGURES[product.gender === 'male' ? 'male' : 'female']
 }
 
-/** Вещь для 3D-сцены в цветах товара и нейтральном размере. */
+/** Вещь одежды для 3D-сцены в цветах товара и нейтральном размере. */
 export function thumbnailGarment(
-  product: Pick<Product, 'category' | 'color_hex' | 'title'>,
+  product: Pick<Product, 'color_hex' | 'title'> & { category: ClothingCategory },
 ): SceneGarment {
   return {
     category: product.category,
@@ -39,6 +40,27 @@ export function thumbnailGarment(
     title: product.title,
     option: NEUTRAL_SIZE,
   }
+}
+
+/** Что рисовать на миниатюре: вещь одежды на фигуре или обувь и аксессуар отдельно. */
+export type ThumbnailSubject = { garment: SceneGarment } | { accessory: SceneAccessory }
+
+/** Предмет миниатюры по товару: одежда — по выкройке, обувь и аксессуары — своей моделью. */
+export function thumbnailSubject(
+  product: Pick<Product, 'category' | 'color_hex' | 'title' | 'color_name'>,
+): ThumbnailSubject {
+  const { category } = product
+  if (isAccessoryCategory(category)) {
+    return {
+      accessory: {
+        category,
+        colorHex: product.color_hex,
+        title: product.title,
+        colorName: product.color_name,
+      },
+    }
+  }
+  return { garment: thumbnailGarment({ ...product, category }) }
 }
 
 /** Ключ кэша миниатюры: вещь одинакова для всех, поэтому достаточно ID товара. */
@@ -52,9 +74,8 @@ export interface Bounds {
   max: [number, number, number]
 }
 
-/** Габариты всех сеток вещи (ткань, воротники, подгибы, подкладка); null — сеток нет. */
-export function garmentBounds(data: GarmentSceneData): Bounds | null {
-  const meshes: MeshData[] = [...data.meshes, ...data.collars, ...data.facings, ...data.linings]
+/** Габариты набора сеток; null — сеток нет или они пустые. */
+export function meshBounds(meshes: readonly MeshData[]): Bounds | null {
   const min: [number, number, number] = [Infinity, Infinity, Infinity]
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
   for (const mesh of meshes) {
@@ -68,6 +89,11 @@ export function garmentBounds(data: GarmentSceneData): Bounds | null {
     }
   }
   return min[0] <= max[0] ? { min, max } : null
+}
+
+/** Габариты всех сеток вещи (ткань, воротники, подгибы, подкладка); null — сеток нет. */
+export function garmentBounds(data: GarmentSceneData): Bounds | null {
+  return meshBounds([...data.meshes, ...data.collars, ...data.facings, ...data.linings])
 }
 
 /** Кадр каталожного снимка: камера строго спереди и половина высоты кадра, см. */

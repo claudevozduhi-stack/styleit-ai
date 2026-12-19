@@ -21,6 +21,7 @@ from app.services.color import palette_distance
 from app.services.size_engine import SizeRow, describe, evaluate_sizes, pick_best
 
 MAX_PER_SLOT = 8  # не больше стольких вещей каждого типа в промпте
+MAX_PER_ACCESSORY = 3  # аксессуаров каждой категории меньше: они дополняют образ
 MAX_CATALOG_SCAN = 1000  # верхняя граница просмотра каталога за один запрос
 
 
@@ -104,7 +105,7 @@ def select_candidates(session: Session, request: CapsuleRequest) -> list[Candida
         )
 
     selected: list[Candidate] = []
-    for items in by_slot.values():
+    for items in _selection_groups(by_slot).values():
         # Сначала уверенный размер, затем близость к палитре, затем цена.
         items.sort(
             key=lambda c: (
@@ -113,5 +114,19 @@ def select_candidates(session: Session, request: CapsuleRequest) -> list[Candida
                 c.product.price_kzt,
             )
         )
-        selected.extend(items[:MAX_PER_SLOT])
+        limit = MAX_PER_ACCESSORY if items[0].slot == Slot.ACCESSORY else MAX_PER_SLOT
+        selected.extend(items[:limit])
     return selected
+
+
+def _selection_groups(by_slot: dict[Slot, list[Candidate]]) -> dict[str, list[Candidate]]:
+    """Группы для отбора лучших: одежда и обувь — по слоту, аксессуары — по категории.
+
+    Иначе дешёвые ремни могли бы вытеснить из промпта все сумки и головные уборы.
+    """
+    groups: dict[str, list[Candidate]] = defaultdict(list)
+    for slot, items in by_slot.items():
+        for candidate in items:
+            key = candidate.product.category if slot == Slot.ACCESSORY else slot.value
+            groups[key].append(candidate)
+    return groups

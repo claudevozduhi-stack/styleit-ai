@@ -26,7 +26,7 @@ def test_security_headers_present(client: TestClient) -> None:
 
 def test_catalog_sorted_by_price(client: TestClient) -> None:
     body = client.get("/catalog").json()
-    assert body["total"] == 4
+    assert body["total"] == 6
     prices = [item["price_kzt"] for item in body["items"]]
     assert prices == sorted(prices)
     assert body["items"][0]["store"] == "Тестовый магазин"
@@ -43,18 +43,25 @@ def test_catalog_hides_out_of_stock_products(client: TestClient) -> None:
 
 def test_catalog_filters(client: TestClient) -> None:
     body = client.get("/catalog", params={"style": "street"}).json()
-    assert [item["title"] for item in body["items"]] == ["Футболка оверсайз", "Брюки карго"]
+    assert [item["title"] for item in body["items"]] == [
+        "Футболка оверсайз",
+        "Кожаные кеды",
+        "Брюки карго",
+    ]
 
     body = client.get("/catalog", params={"gender": "male"}).json()
-    # Мужчине подходят унисекс-футболки, но не женские брюки.
-    assert {item["category"] for item in body["items"]} == {"tshirt"}
+    # Мужчине подходят унисекс-футболки, кеды и ремень, но не женские брюки.
+    assert {item["category"] for item in body["items"]} == {"tshirt", "shoes", "belt"}
 
     body = client.get("/catalog", params={"max_price": 5000}).json()
-    assert body["total"] == 1
+    assert body["total"] == 2
+
+    body = client.get("/catalog", params={"category": "belt"}).json()
+    assert [item["title"] for item in body["items"]] == ["Ремень с пряжкой"]
 
 
 def test_catalog_rejects_unknown_category(client: TestClient) -> None:
-    assert client.get("/catalog", params={"category": "hat"}).status_code == 422
+    assert client.get("/catalog", params={"category": "umbrella"}).status_code == 422
 
 
 def test_cors_allows_only_configured_origin(client: TestClient) -> None:

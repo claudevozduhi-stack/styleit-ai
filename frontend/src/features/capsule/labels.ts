@@ -30,7 +30,7 @@ export function formatCheckDate(isoDate: string): string {
   return match ? `${match[3]}.${match[2]}.${match[1]}` : isoDate
 }
 
-/** Русские названия категорий одежды. */
+/** Русские названия категорий одежды, обуви и аксессуаров. */
 export const CATEGORY_LABELS: Record<Category, string> = {
   tshirt: 'Футболка',
   shirt: 'Рубашка',
@@ -40,6 +40,11 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   jeans: 'Джинсы',
   skirt: 'Юбка',
   dress: 'Платье',
+  shoes: 'Обувь',
+  hat: 'Головной убор',
+  bag: 'Сумка',
+  belt: 'Ремень',
+  scarf: 'Платок',
 }
 
 /** Число с русским склонением: 1 вещь, 2 вещи, 5 вещей. */
